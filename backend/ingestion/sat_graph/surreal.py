@@ -51,7 +51,7 @@ _INDEXES = (
 _SCHEMAS_READY: set[str] = set()
 _CHAT_CACHE = OrderedDict()
 _CHAT_CACHE_LOCK = RLock()
-_MAX_CHAT_CACHE_ENTRIES = 8
+_MAX_CHAT_CACHE_ENTRIES = 4
 _REVISION_RID = RecordID("sat_chat_revision", "1")
 
 # export() is revision-bound exactly like the chat snapshots: a write bumps the
@@ -621,10 +621,8 @@ class SurrealSATGraphStore(SATGraphStore):
             ),
         }
         with _EXPORT_CACHE_LOCK:
+            _EXPORT_CACHE.clear()
             _EXPORT_CACHE[key] = result
-            if len(_EXPORT_CACHE) > _MAX_CHAT_CACHE_ENTRIES:
-                _EXPORT_CACHE.clear()
-                _EXPORT_CACHE[key] = result
         return result
 
     def document_revision_meta(self, resource_id: str) -> dict | None:

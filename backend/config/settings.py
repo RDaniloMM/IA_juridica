@@ -192,7 +192,7 @@ class Settings(BaseSettings):
     # Configuración de Cache
     CACHE_ENABLED: bool = True
     CACHE_TTL: int = 3600
-    CACHE_MAX_SIZE: int = 1000
+    CACHE_MAX_SIZE: int = int(os.getenv("CACHE_MAX_SIZE", "128"))
     
     # Configuración de PDF
     PDF_GENERATION_ENABLED: bool = True

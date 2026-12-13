@@ -8,6 +8,7 @@ Soporta dos backends sin acoplarse al proveedor cloud:
 import asyncio
 import base64
 from collections import OrderedDict
+import gc
 import hashlib
 from io import BytesIO
 import json
@@ -26,7 +27,7 @@ _QUECHUA_DIGITS = ("ch'usaq", "huk", "iskay", "kimsa", "tawa", "pichqa", "suqta"
 _ONNX_MODEL_PREFIX = "models/mms-tts-quz"
 _ONNX_MAX_CHUNK_CHARS = 220
 _ONNX_PAUSE_SECONDS = 0.18
-_WAV_CACHE_MAX_ITEMS = 64
+_WAV_CACHE_MAX_ITEMS = 16
 _REDIS_TTS_TTL_SECONDS = 7 * 86400
 _REDIS_TTS_MAX_BYTES = 600 * 1024
 
@@ -146,6 +147,8 @@ class TTSService:
         self.mms_tokenizer = None
         self.mms_available = False
         self._torch = None
+        self._torch_enabled = False
+        self._torch_lock = threading.Lock()
 
         self._onnx_enabled = False
         self._onnx_session = None
@@ -159,23 +162,24 @@ class TTSService:
         self._onnx_cache_dir: Optional[Path] = Path(cache_dir_env) if cache_dir_env else None
         self._onnx_prefix = os.getenv("TTS_ONNX_MODEL_PREFIX", _ONNX_MODEL_PREFIX).strip("/")
 
-        # 1. Backend local PyTorch/Transformers (dev / VM completa)
-        try:
-            import torch
-            from transformers import AutoTokenizer, VitsModel
+        force_onnx = os.getenv("TTS_BACKEND", "").strip().lower() == "onnx"
+        # 1. Backend local PyTorch/Transformers (carga diferida para no consumir RAM en arranque)
+        if not force_onnx:
+            try:
+                import torch
+                import transformers  # noqa: F401
 
-            logger.info("Cargando modelo MMS-TTS para Quechua Cusqueño...")
-            self.mms_model = VitsModel.from_pretrained("facebook/mms-tts-quz").eval()
-            self.mms_tokenizer = AutoTokenizer.from_pretrained("facebook/mms-tts-quz")
-            if torch.cuda.is_available():
-                self.mms_model = self.mms_model.to("cuda")
-                logger.info("MMS-TTS cargado en GPU")
-            else:
-                logger.info("MMS-TTS cargado en CPU")
-            self._torch = torch
-            self.mms_available = True
-        except ImportError:
-            # 2. Backend liviano ONNX Runtime (contenedores slim sin PyTorch)
+                self._torch = torch
+                self._torch_enabled = True
+                self.mms_available = True
+                logger.info("MMS-TTS habilitado en modo PyTorch (carga diferida)")
+            except ImportError:
+                pass
+            except Exception as e:
+                logger.error("Error preparando MMS-TTS PyTorch: %s", type(e).__name__)
+
+        # 2. Backend liviano ONNX Runtime (contenedores slim o TTS_BACKEND=onnx)
+        if not self._torch_enabled:
             try:
                 import onnxruntime  # noqa: F401
 
@@ -184,11 +188,26 @@ class TTSService:
                 logger.info("MMS-TTS habilitado en modo ONNX Runtime (carga diferida)")
             except ImportError:
                 logger.warning("Transformers y onnxruntime no disponibles; MMS-TTS deshabilitado")
-        except Exception as e:
-            logger.error("Error cargando MMS-TTS: %s", type(e).__name__)
 
         TTSService._initialized = True
         logger.info("TTSService inicializado")
+
+    def _ensure_torch_model(self) -> None:
+        if self.mms_model is not None and self.mms_tokenizer is not None:
+            return
+        with self._torch_lock:
+            if self.mms_model is not None and self.mms_tokenizer is not None:
+                return
+            from transformers import AutoTokenizer, VitsModel
+
+            logger.info("Cargando modelo MMS-TTS para Quechua Cusqueño...")
+            self.mms_model = VitsModel.from_pretrained("facebook/mms-tts-quz").eval()
+            self.mms_tokenizer = AutoTokenizer.from_pretrained("facebook/mms-tts-quz")
+            if self._torch.cuda.is_available():
+                self.mms_model = self.mms_model.to("cuda")
+                logger.info("MMS-TTS cargado en GPU")
+            else:
+                logger.info("MMS-TTS cargado en CPU")
 
     def _ensure_onnx_session(self) -> None:
         if self._onnx_session is not None:
@@ -251,6 +270,7 @@ class TTSService:
                 )
             finally:
                 del model_bytes
+                gc.collect()
             logger.info("MMS-TTS ONNX cargado directamente en memoria desde %s", self._onnx_prefix)
 
     def normalize_text_for_tts(self, text: str, language: str = "es") -> str:
@@ -402,6 +422,11 @@ class TTSService:
                 if wav_bytes:
                     await self._redis_cache_put(normalized_text, wav_bytes)
                 return wav_bytes
+
+            if getattr(self, "_torch_enabled", False) and (
+                getattr(self, "mms_model", None) is None or getattr(self, "mms_tokenizer", None) is None
+            ):
+                await loop.run_in_executor(None, self._ensure_torch_model)
 
             inputs = self.mms_tokenizer(normalized_text, return_tensors="pt")
 

@@ -12,7 +12,6 @@ import math
 import re
 from typing import Literal
 
-from networkx import Graph, pagerank
 from ingestion.sat_graph.contracts import SNAPSHOT_STATES
 
 from pydantic import (
@@ -392,6 +391,8 @@ class SATRetriever:
         seed_ids = {chunk["version_id"] for chunk in chunks if chunk["id"] in seed_chunks}
         if not seed_ids:
             return {}
+        from networkx import Graph, pagerank
+
         graph = Graph()
         graph.add_nodes_from(sorted(ids))
         if use_memberships:
