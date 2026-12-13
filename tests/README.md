@@ -1,16 +1,16 @@
 # Pruebas y evaluación
 
-Desde la raíz, con Python compatible con [pyproject.toml](../pyproject.toml), uv,
-Node y `pnpm` instalados:
+Desde la raíz, con Python compatible con [pyproject.toml](../pyproject.toml), uv
+y `bun` instalados:
 
 ```powershell
 uv sync --frozen --extra dev --inexact
-pnpm install --frozen-lockfile
-pnpm test
+bun install --frozen-lockfile
+bun run test
 ```
 
-La suite predeterminada ejecuta Python, scripts Node y frontend sin arrancar
-Docker ni llamar a modelos reales. Las evaluaciones con proveedores requieren
+La suite predeterminada ejecuta Python, scripts Bun y frontend sin arrancar
+contenedores ni llamar a modelos reales. Las evaluaciones con proveedores requieren
 consentimiento explícito.
 
 ## Comandos por objetivo
@@ -21,22 +21,22 @@ de Google y el cierre nativo, sin mostrar el formulario de contraseña inactivo.
 
 | Objetivo | Comando |
 |---|---|
-| Backend / frontend | `pnpm test:backend` / `pnpm test:frontend` |
-| Scripts Python y Node / solo Node | `pnpm test:scripts` / `pnpm test:node` |
-| Cobertura local | `pnpm test:coverage` |
-| Publicar cobertura y resultados | `pnpm sonar` |
-| Navegador con API simulada | `pnpm test:e2e` |
-| Evaluador / harness offline | `pnpm test:quality:offline` / `pnpm test:harness` |
+| Backend / frontend | `bun run test:backend` / `bun run test:frontend` |
+| Scripts Python y Bun / solo Bun | `bun run test:scripts` / `bun run test:node` |
+| Cobertura local | `bun run test:coverage` |
+| Publicar cobertura y resultados | `bun run sonar` |
+| Navegador con API simulada | `bun run test:e2e` |
+| Evaluador / harness offline | `bun run test:quality:offline` / `bun run test:harness` |
 
 ### Descubrir o seleccionar casos
 
 La fuente del inventario son las suites, no una lista manual:
 
 ```powershell
-pnpm test:python --collect-only
-pnpm test:python tests/backend/unit -k translation
-pnpm test:frontend -t "NDJSON"
-pnpm test:e2e --list
+bun run test:python --collect-only
+bun run test:python tests/backend/unit -k translation
+bun run test:frontend -t "NDJSON"
+bun run test:e2e --list
 ```
 
 Agrega las pruebas a `tests/backend/<tipo>/`, `tests/frontend/<tipo>/` o
@@ -46,32 +46,32 @@ regresiones con skips o umbrales más laxos.
 
 ## Cobertura y SonarQube
 
-`pnpm test:coverage` genera `coverage.xml`, `temp/sonar-reports/pytest.xml`
-y `temp/sonar-reports/frontend-coverage/lcov.info`. `pnpm sonar` publica los
+`bun run test:coverage` genera `coverage.xml`, `temp/sonar-reports/pytest.xml`
+y `temp/sonar-reports/frontend-coverage/lcov.info`. `bun run sonar` publica los
 informes si pasan las suites. Consulta la [guía SonarQube](../docs/SONARQUBE.md)
 para arranque, credenciales, permisos de Windows y Quality Gate.
 
 ## E2E de navegador: simulado y real
 
-Instala Chromium con `pnpm exec playwright install chromium` o, en Windows,
+Instala Chromium con `bunx playwright install chromium` o, en Windows,
 usa `PLAYWRIGHT_CHANNEL=msedge` en el entorno. El modo simulado arranca Next
 en `localhost:3100`; deja libre el puerto.
 
 Para el modo real, arranca primero una instalación **local de prueba** con
 frontend, backend, SurrealDB y Redis. Configura `PLAYWRIGHT_TARGET_URL` y
 `PLAYWRIGHT_API_URL` con direcciones loopback y ejecuta
-`pnpm test:e2e:real --run-model-evals`. Puede facturar; no uses cuentas, datos
+`bun run test:e2e:real --run-model-evals`. Puede facturar; no uses cuentas, datos
 personales ni entornos de producción. Verifica el flujo HTTP, no la calidad jurídica.
 
 ## Calidad real del modelo
 
-- **Calidad legacy:** `pnpm test:quality --run-model-evals` fue retirado.
+- **Calidad legacy:** `bun run test:quality --run-model-evals` fue retirado.
   Usa el modo NVIDIA + Voyage sin juez indicado abajo.
-- **Pipeline real:** `pnpm test:harness:real --run-model-evals` ejecuta
+- **Pipeline real:** `bun run test:harness:real --run-model-evals` ejecuta
   respuesta jurídica, recuperación, traducción y streaming. Consulta el
   [gold y sus criterios](backend/fixtures/gold/README.md) y el
   [plan del harness](../docs/HARNESS-IMPLEMENTATION-PLAN.md) para el alcance.
-  Para comparar dos revisiones, usa `pnpm test:harness:compare --base <ref> --head <ref>`.
+  Para comparar dos revisiones, usa `bun run test:harness:compare --base <ref> --head <ref>`.
 
 - **NVIDIA + Voyage, sin juez:** con `NVIDIA_API_KEY` y `VOYAGE_API_KEY` en `backend/.env`, ejecuta desde PowerShell:
   ```powershell

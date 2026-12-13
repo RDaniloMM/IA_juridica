@@ -29,7 +29,7 @@ def test_pull_request_ci_runs_the_offline_suites_and_never_touches_providers():
     flow = workflow("ci.yml")
     assert "pull_request" in triggers(flow)
     run = commands(flow)
-    assert "pnpm test\n" in run + "\n" and "pnpm test:harness" in run and "pnpm test:e2e" in run
+    assert "bun run test\n" in run + "\n" and "bun run test:harness" in run and "bun run test:e2e" in run
     raw = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     assert "--run-model-evals" not in raw and "secrets." not in raw and "vars." not in raw
     assert flow["permissions"] == {"contents": "read"}
@@ -43,8 +43,8 @@ def test_real_evaluation_is_gated_by_schedule_label_or_manual_dispatch_and_alway
     condition = flow["jobs"]["evaluate"]["if"]
     assert "'eval'" in condition and "github.repository" in condition  # solo PR del propio repositorio con la etiqueta
     run = commands(flow)
-    assert "pnpm test:harness:real --run-model-evals" in run
-    assert "pnpm test:harness:compare" in run and "--judge deepeval" not in run
+    assert "bun run test:harness:real --run-model-evals" in run
+    assert "bun run test:harness:compare" in run and "--judge deepeval" not in run
     assert flow["permissions"] == {"contents": "read"} and flow["concurrency"]["cancel-in-progress"] is False
     secrets = set(re.findall(r"secrets\.(\w+)", (WORKFLOWS / "harness-real.yml").read_text(encoding="utf-8")))
     assert secrets == {"COHERE_API_KEY"}  # proveedor del pipeline, no juez

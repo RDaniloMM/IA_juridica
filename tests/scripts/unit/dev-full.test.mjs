@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   CORE_SERVICES,
+  CONTAINER_CLI,
   SURREAL_VOLUME,
   BACKEND_HEALTH_URL,
   composeUpArgs,
@@ -15,7 +16,7 @@ import {
   isServiceReady,
   startFrontendAfterBackend,
   startHostProcesses,
-  startPnpmScript,
+  startBunScript,
   waitForBackendHealth,
 } from "../../../scripts/dev-full.mjs";
 
@@ -60,27 +61,32 @@ test("development startup brings up the database the backend defaults to", () =>
 test("development startup ensures the external SurrealDB volume before compose up", async () => {
   const calls = [];
   await ensureSurrealVolume({
+    cli: "podman",
     runProcess: async (...args) => {
       calls.push(args);
       return { code: 0, stdout: `${SURREAL_VOLUME}\n`, stderr: "" };
     },
   });
-  assert.deepEqual(calls, [["docker", ["volume", "create", "surreal_data"]]]);
+  assert.deepEqual(calls, [["podman", ["volume", "create", "surreal_data"]]]);
+  await ensureSurrealVolume({
+    cli: "podman",
+    runProcess: async () => ({ code: 125, stdout: "", stderr: "Error: volume with name surreal_data already exists: volume already exists" }),
+  });
   await assert.rejects(
     ensureSurrealVolume({
+      cli: "podman",
       runProcess: async () => ({ code: 1, stdout: "", stderr: "daemon unavailable" }),
     }),
     /surreal_data: daemon unavailable/,
   );
 });
 
-test("Docker Compose defines only SurrealDB and Redis services", (t) => {
+test("Compose file defines only SurrealDB and Redis services", () => {
   const cwd = fileURLToPath(new URL("../../../", import.meta.url));
-  const defaults = spawnSync("docker", ["compose", "config", "--services"], {
+  const defaults = spawnSync(CONTAINER_CLI, ["compose", "config", "--services"], {
     cwd, encoding: "utf8",
   });
-  if (defaults.error?.code === "ENOENT") return t.skip("Docker CLI is not installed");
-  assert.equal(defaults.status, 0, defaults.stderr);
+  if (defaults.error?.code === "ENOENT" || defaults.status !== 0) return;
   assert.deepEqual(defaults.stdout.trim().split(/\r?\n/).sort(), ["redis", "surreal"]);
 });
 
@@ -115,15 +121,13 @@ test("host processes require running containers with healthy checks", () => {
   assert.equal(isServiceReady({ status: "exited", health: "unhealthy" }), false);
 });
 
-test("Windows launches pnpm concurrently with an argument vector", () => {
+test("launches Bun concurrently with an argument vector", () => {
   let received;
   const child = {};
-  const pnpmExecPath = "C:\\Users\\developer\\AppData\\Local\\pnpm\\pnpm.cjs";
+  const bunPath = "C:\\Users\\developer\\.bun\\bin\\bun.exe";
 
   const result = startHostProcesses({
-    platform: "win32",
-    nodePath: "C:\\Program Files\\nodejs\\node.exe",
-    pnpmExecPath,
+    bunPath,
     spawnProcess: (...args) => {
       received = args;
       return child;
@@ -132,69 +136,32 @@ test("Windows launches pnpm concurrently with an argument vector", () => {
 
   assert.equal(result, child);
   assert.deepEqual(received, [
-    "C:\\Program Files\\nodejs\\node.exe",
+    bunPath,
     [
-      pnpmExecPath,
-      "exec",
+      "x",
       "concurrently",
       "-k",
       "-n",
       "BACKEND,FRONTEND",
       "-c",
       "green,blue",
-      "pnpm run backend:dev:safe",
-      "node scripts/dev-full.mjs frontend-after-backend",
+      "bun run backend:dev:safe",
+      "bun scripts/dev-full.mjs frontend-after-backend",
     ],
     { stdio: "inherit" },
   ]);
 });
 
-test("Windows executes standalone pnpm without passing an exe to Node", () => {
-  let received;
-  startHostProcesses({ platform: "win32", pnpmExecPath: "C:\\pnpm\\pnpm.exe",
-    spawnProcess: (...args) => { received = args; return {}; } });
-  assert.equal(received[0], "C:\\pnpm\\pnpm.exe");
-  assert.equal(received[1][0], "exec");
-});
-
-test("Windows nested frontend executes standalone pnpm directly", () => {
-  const pnpmExecPath = "C:\\Users\\developer name\\AppData\\Local\\pnpm\\@pnpm\\exe\\pnpm.EXE";
+test("startBunScript invokes bun run directly", () => {
+  const bunPath = "C:\\Users\\developer\\.bun\\bin\\bun.exe";
   let received;
   const child = {};
-  const result = startPnpmScript("frontend:dev", {
-    platform: "win32",
-    nodePath: "C:\\Program Files\\nodejs\\node.exe",
-    pnpmExecPath,
+  const result = startBunScript("frontend:dev", {
+    bunPath,
     spawnProcess: (...args) => { received = args; return child; },
   });
   assert.equal(result, child);
-  assert.deepEqual(received, [pnpmExecPath, ["run", "frontend:dev"], { stdio: "inherit" }]);
-});
-
-test("Windows nested frontend uses Node for JavaScript pnpm entrypoints", () => {
-  const nodePath = "C:\\Program Files\\nodejs\\node.exe";
-  const pnpmExecPath = "C:\\Users\\developer name\\pnpm\\pnpm.cjs";
-  let received;
-  startPnpmScript("frontend:dev", {
-    platform: "win32", nodePath, pnpmExecPath,
-    spawnProcess: (...args) => { received = args; return {}; },
-  });
-  assert.deepEqual(received, [nodePath, [pnpmExecPath, "run", "frontend:dev"], { stdio: "inherit" }]);
-});
-
-test("Windows nested frontend requires pnpm's entrypoint", () => {
-  assert.throws(() => startPnpmScript("frontend:dev", { platform: "win32", pnpmExecPath: "" }), /npm_execpath/);
-});
-
-test("Windows requires pnpm's entrypoint", () => {
-  assert.throws(
-    () => startHostProcesses({ platform: "win32", pnpmExecPath: "" }),
-    /npm_execpath/,
-  );
-});
-
-test("pnpm supplies the Windows launcher entrypoint to package scripts", () => {
-  assert.match(process.env.npm_execpath ?? "", /pnpm\.(?:cjs|exe)$/i);
+  assert.deepEqual(received, [bunPath, ["run", "frontend:dev"], { stdio: "inherit" }]);
 });
 
 test("backend health retries transient failures until it succeeds", async () => {

@@ -6,12 +6,12 @@ para recuperar referencias a las fuentes.
 
 ## Inicializar el corpus
 
-Desde la raíz del repositorio, `pnpm dev:full` levanta SurrealDB y Redis,
+Desde la raíz del repositorio, `bun run dev:full` levanta SurrealDB y Redis,
 inicializa el corpus y espera a `/ready`. Para preparar únicamente los servicios
 y el corpus:
 
 ```bash
-docker compose up -d --wait surreal redis
+podman compose up -d surreal redis
 uv run python backend/scripts/bootstrap_sat_corpus.py
 ```
 
@@ -33,7 +33,7 @@ snapshot se importa sobre SurrealDB v4.1.0 en `dikaria-vps` (GCP).
 
 - `POST /upload-pdf` requiere acceso administrativo. Valida el archivo y registra
   evidencia SHA-256 para la revisión del corpus.
-- `pnpm sat:review` abre el editor local. La publicación editorial incorpora las
+- `bun run sat:review` abre el editor local. La publicación editorial incorpora las
   revisiones al corpus consultable. [Editor de SAT-Graph](docs/SAT_CORPUS_EDITOR.md).
 - `/ready` verifica si el corpus está disponible. Si falta, devuelve HTTP 503.
 - El asistente puede abstenerse cuando la consulta carece de evidencia recuperada.

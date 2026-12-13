@@ -9,4 +9,4 @@ Keep this table limited to recurring mistake classes and the check that enforces
 | SurrealDB Cloud HTTP `/import` and `/export` must authenticate with JWT `Bearer` (`_http_auth_header`) and keep `/import` parts well under Cloudflare's 100 MB cap (`DEFAULT_HTTP_IMPORT_MAX_BYTES = 512 KiB`). | `tests/backend/unit/test_bootstrap_sat_corpus.py::test_http_import_surql_chunks_payload_and_checks_errors` |
 | Never pass `thinking={"type": "disabled"}` directly to Cohere callers; use `services.cohere_chat.default_thinking_option()`. | `tests/backend/unit/test_repo_invariants.py::test_no_raw_cohere_thinking_disabled_outside_cohere_chat` and `tests/backend/unit/test_cohere_chat.py` |
 | `SATRetriever.search` must support non-`SearchPlan` plans (such as `DocumentaryPlan`) via `getattr(plan, "language", "es")`. | `tests/backend/unit/test_documentary.py` |
-| Run offline verification (`pnpm test` or focused `pytest`) before committing. | `.github/workflows/ci.yml` |
+| Run offline verification (`bun run test` or focused `pytest`) before committing. | `.github/workflows/ci.yml` |

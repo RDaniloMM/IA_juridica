@@ -8,7 +8,7 @@ const manifest = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
 
 test('sonar:start arranca el servidor sin alterar el comando de análisis', () => {
   assert.match(manifest.scripts['sonar:start'], /scripts\/start-sonarqube\.ps1/);
-  assert.equal(manifest.scripts.sonar, 'node scripts/run-tests.mjs sonar');
+  assert.equal(manifest.scripts.sonar, 'bun scripts/run-tests.mjs sonar');
 });
 
 test('sonar:start comprueba rutas locales sin iniciar el servidor', (t) => {

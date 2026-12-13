@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   offline:
-    name: pnpm test + harness offline
+    name: bun test + harness offline
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -26,25 +26,25 @@ jobs:
           python-version: "3.14.10"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            frontend/pnpm-lock.yaml
+          bun-version: "1.4.5"
+      - name: Caché de paquetes Bun
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'frontend/bun.lock') }}
       - name: Dependencias
         run: |
           uv sync --frozen --extra dev
-          pnpm install --frozen-lockfile
-          pnpm --dir frontend install --frozen-lockfile
+          bun install --frozen-lockfile
+          bun install --cwd frontend --frozen-lockfile
       - name: Coherencia de dependencias
-        run: pnpm deps:check
-      - name: Suite offline (Python, Node y React)
-        run: pnpm test
+        run: bun run deps:check
+      - name: Suite offline (Python, Bun y React)
+        run: bun run test
       - name: Harness offline (gold, métricas, cassettes, umbrales)
-        run: pnpm test:harness
+        run: bun run test:harness
       - name: Informes del harness
         if: always()
         uses: actions/upload-artifact@v4
@@ -59,33 +59,33 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            frontend/pnpm-lock.yaml
-      - name: Dependencias Node
+          bun-version: "1.4.5"
+      - name: Caché de paquetes Bun
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'frontend/bun.lock') }}
+      - name: Dependencias JS
         run: |
-          pnpm install --frozen-lockfile
-          pnpm --dir frontend install --frozen-lockfile
+          bun install --frozen-lockfile
+          bun install --cwd frontend --frozen-lockfile
       - name: Caché de navegadores Playwright
         id: pw-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - name: Instalar Chromium (solo si falta en caché)
         run: |
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
-            pnpm exec playwright install --with-deps chromium
+            bunx playwright install --with-deps chromium
           else
-            pnpm exec playwright install-deps chromium
+            bunx playwright install-deps chromium
           fi
       - name: Playwright (API simulada, sin backend ni modelos)
-        run: pnpm test:e2e
+        run: bun run test:e2e
 
   gcp-slim-image:
     name: Verificar imagen slim Cloud Run (sin Docling/PyTorch)

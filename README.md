@@ -8,14 +8,14 @@ los límites de solicitudes.
 
 ## Arranque local
 
-Instala Python y Node según [.python-version](.python-version) y
-[.node-version](.node-version), además de uv, la versión de pnpm que fija el
-[manifiesto raíz](package.json) y Docker Compose.
+Instala Python según [.python-version](.python-version), además de uv, la
+versión de Bun que fija el [manifiesto raíz](package.json) y Podman CLI
+(`podman` + `podman-compose`).
 
 ```bash
 uv sync --frozen --extra dev --inexact
-pnpm install --frozen-lockfile
-pnpm --dir frontend install --frozen-lockfile
+bun install --frozen-lockfile
+bun install --cwd frontend --frozen-lockfile
 ```
 
 Copia [backend/.env.example](backend/.env.example) a `backend/.env` si todavía
@@ -24,7 +24,7 @@ Completa las credenciales de Google si vas a probar el inicio de sesión.
 [Configuración de OAuth](OAUTH_SETUP.md).
 
 ```bash
-pnpm dev:full
+bun run dev:full
 ```
 
 El comando levanta SurrealDB y Redis, importa
@@ -48,7 +48,7 @@ posteriores usan el corpus del volumen persistente.
 | Next.js y FastAPI | Gestionan las consultas, las sesiones anónimas, el acceso con Google y las conversaciones. La API ofrece respuestas JSON y streaming NDJSON. |
 | SurrealDB y Redis | SurrealDB conserva el corpus y los datos de la aplicación. Redis apoya la caché y el control de solicitudes. |
 
-El editor del corpus se abre con `pnpm sat:review`. La ingestión administrativa
+El editor del corpus se abre con `bun run sat:review`. La ingestión administrativa
 registra el documento y su evidencia antes de la revisión editorial.
 [Corpus e ingesta](KNOWLEDGE_GRAPH_SETUP.md) · [Editor de SAT-Graph](docs/SAT_CORPUS_EDITOR.md).
 
@@ -64,9 +64,9 @@ consulta la fuente oficial y verifica su vigencia.
 
 | Objetivo | Comando o guía |
 | --- | --- |
-| Pruebas offline de Python, Node y React | `pnpm test` |
-| Evaluación offline del pipeline | `pnpm test:harness` |
-| Playwright con API simulada | `pnpm test:e2e` |
+| Pruebas offline de Python, Bun y React | `bun run test` |
+| Evaluación offline del pipeline | `bun run test:harness` |
+| Playwright con API simulada | `bun run test:e2e` |
 | Evaluación con proveedores reales | [Guía de pruebas](tests/README.md) |
 | Frontend en AWS Amplify Gen 3 y backend en GCP | [Guía de despliegue](deploy/gcp/README.md) |
 | Rutas y permisos | [API](API_DOC.md) |

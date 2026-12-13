@@ -3,7 +3,9 @@ import { createServer } from "node:net";
 import { pathToFileURL } from "node:url";
 
 export const CORE_SERVICES = ["surreal", "redis"];
+export const SERVICE_CONTAINERS = { surreal: "ia_juridica_surreal", redis: "ia_juridica_redis" };
 export const SURREAL_VOLUME = "surreal_data";
+export const CONTAINER_CLI = process.env.CONTAINER_CLI || "podman";
 export const BACKEND_HEALTH_URL = "http://localhost:8000/ready";
 const READINESS_TIMEOUT_MS = 120_000;
 const READINESS_POLL_MS = 1_000;
@@ -70,27 +72,21 @@ function run(command, args, options = {}) {
   });
 }
 
-async function serviceState(service) {
-  const container = await run("docker", ["compose", "ps", "-q", service]);
-  const containerId = container.stdout.trim();
-
-  if (container.code !== 0 || !containerId) {
-    return { service, status: "not-created", health: "unknown" };
-  }
-
-  const inspection = await run("docker", [
+async function serviceState(service, { cli = CONTAINER_CLI } = {}) {
+  const containerName = SERVICE_CONTAINERS[service] ?? service;
+  const inspection = await run(cli, [
     "inspect",
     "--format",
     "{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}",
-    containerId,
+    containerName,
   ]);
 
   if (inspection.code !== 0) {
-    return { service, status: "unknown", health: "unknown" };
+    return { service, status: "not-created", health: "unknown" };
   }
 
   const [status, health] = inspection.stdout.trim().split("/");
-  return { service, status, health };
+  return { service, status, health: health || "none" };
 }
 
 function sleep(milliseconds) {
@@ -155,24 +151,36 @@ async function waitForInfrastructure() {
     await sleep(READINESS_POLL_MS);
   }
 
-  const states = await Promise.all(CORE_SERVICES.map(serviceState));
+  const states = await Promise.all(CORE_SERVICES.map((service) => serviceState(service)));
   const details = states.map(({ service, status, health }) => `${service}=${status}/${health}`).join(", ");
-  throw new Error(`Timed out waiting for Docker infrastructure: ${details}.`);
+  throw new Error(`Timed out waiting for container infrastructure (${CONTAINER_CLI}): ${details}.`);
 }
 
-export async function ensureSurrealVolume({ runProcess = run } = {}) {
-  const result = await runProcess("docker", ["volume", "create", SURREAL_VOLUME]);
-  if (result.code !== 0) {
-    throw new Error(`Could not ensure Docker volume ${SURREAL_VOLUME}: ${result.stderr.trim()}`);
+export async function ensureSurrealVolume({ runProcess = run, cli = CONTAINER_CLI } = {}) {
+  const result = await runProcess(cli, ["volume", "create", SURREAL_VOLUME]);
+  if (result.code !== 0 && !/already exists/i.test(result.stderr)) {
+    throw new Error(`Could not ensure ${cli} volume ${SURREAL_VOLUME}: ${result.stderr.trim()}`);
+  }
+}
+
+async function ensureContainerRuntime({ cli = CONTAINER_CLI, runProcess = run } = {}) {
+  if (cli !== "podman") return;
+  const probe = await runProcess("podman", ["info", "--format", "{{.Version.Version}}"]);
+  if (probe.code === 0) return;
+  console.log("Starting Podman machine...");
+  const started = await runProcess("podman", ["machine", "start"], { stdio: "inherit" });
+  if (started.code !== 0) {
+    throw new Error("Could not start Podman machine. Run `podman machine start` manually.");
   }
 }
 
 async function startInfrastructure(profile) {
-  console.log("Starting SurrealDB and Redis...");
+  await ensureContainerRuntime();
+  console.log(`Starting SurrealDB and Redis via ${CONTAINER_CLI}...`);
   await ensureSurrealVolume();
-  const result = await run("docker", composeUpArgs(), { stdio: "inherit" });
+  const result = await run(CONTAINER_CLI, composeUpArgs(), { stdio: "inherit" });
   if (result.code !== 0) {
-    throw new Error("Docker Compose could not start SurrealDB and Redis.");
+    throw new Error(`${CONTAINER_CLI} compose could not start SurrealDB and Redis.`);
   }
 
   await waitForInfrastructure();
@@ -194,32 +202,20 @@ export async function ensureSatCorpus({
   return result.stdout.trim();
 }
 
-function startPnpm(args, {
-  platform = process.platform,
-  nodePath = process.execPath,
-  pnpmExecPath = process.env.npm_execpath,
+function startBun(args, {
+  bunPath = process.env.BUN_EXEC_PATH || (process.versions?.bun ? process.execPath : "bun"),
   spawnProcess = spawn,
 } = {}) {
-  if (platform === "win32") {
-    if (!pnpmExecPath) {
-      throw new Error("pnpm did not provide npm_execpath for the Windows development launcher.");
-    }
-    // El entrypoint puede cambiar a standalone también en procesos anidados.
-    return /\.exe$/i.test(pnpmExecPath)
-      ? spawnProcess(pnpmExecPath, args, { stdio: "inherit" })
-      : spawnProcess(nodePath, [pnpmExecPath, ...args], { stdio: "inherit" });
-  }
-
-  return spawnProcess("pnpm", args, { stdio: "inherit" });
+  return spawnProcess(bunPath, args, { stdio: "inherit" });
 }
 
-export function startPnpmScript(script, options = {}) {
-  return startPnpm(["run", script], options);
+export function startBunScript(script, options = {}) {
+  return startBun(["run", script], options);
 }
 
 export async function startFrontendAfterBackend({
   waitForHealth = waitForBackendHealth,
-  startFrontend = () => startPnpmScript("frontend:dev"),
+  startFrontend = () => startBunScript("frontend:dev"),
 } = {}) {
   await waitForHealth();
   return startFrontend();
@@ -227,18 +223,18 @@ export async function startFrontendAfterBackend({
 
 export function startHostProcesses(options = {}) {
   const concurrentlyArgs = [
-    "exec",
+    "x",
     "concurrently",
     "-k",
     "-n",
     "BACKEND,FRONTEND",
     "-c",
     "green,blue",
-    "pnpm run backend:dev:safe",
-    "node scripts/dev-full.mjs frontend-after-backend",
+    "bun run backend:dev:safe",
+    "bun scripts/dev-full.mjs frontend-after-backend",
   ];
 
-  return startPnpm(concurrentlyArgs, options);
+  return startBun(concurrentlyArgs, options);
 }
 
 async function runFrontendGate() {
@@ -248,7 +244,7 @@ async function runFrontendGate() {
   console.log(`Waiting for ${process.env.RAG_ENGINE} backend at ${url}...`);
   const frontend = await startFrontendAfterBackend({
     waitForHealth: () => waitForBackendHealth({ url, engine: process.env.RAG_ENGINE }),
-    startFrontend: () => startPnpm(["--dir", "frontend", "exec", "next", "dev", "--port", port, "--hostname", "localhost"]),
+    startFrontend: () => startBun(["run", "--cwd", "frontend", "dev", "--", "--port", port, "--hostname", "localhost"]),
   });
   console.log(`Frontend http://localhost:${port} → ${backend} (${process.env.RAG_ENGINE})`);
 

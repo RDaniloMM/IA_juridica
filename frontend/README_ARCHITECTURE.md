@@ -1,9 +1,9 @@
 # Frontend — arquitectura activa de v8
 
 Base **2026-10-06**. El [manifiesto del frontend](package.json) fija las versiones
-de Next.js y React. El [manifiesto raíz](../package.json) fija la versión de pnpm.
+de Next.js y React. El [manifiesto raíz](../package.json) fija la versión de Bun.
 
-Ambos proyectos exigen Node `>=24.22.1 <25` y rechazan instalaciones incompatibles.
+El repositorio usa Bun `1.x` como gestor y runner local, mientras AWS Amplify Gen 3 ejecuta el bundle SSR compilado sobre Node 24.
 
 ## Flujo principal
 
@@ -14,10 +14,10 @@ de peticiones. Se llama **directamente** al backend configurado por
 `NEXT_PUBLIC_API_URL`, incluyendo cookies; no hay una pasarela activa `app/api`.
 
 ```powershell
-# Desde raíz, después de instalar ambos paquetes Node
-pnpm frontend:dev
-pnpm frontend:build
-pnpm frontend:start
+# Desde raíz, después de instalar ambos paquetes con Bun
+bun run frontend:dev
+bun run frontend:build
+bun run frontend:start
 ```
 
 Configura `frontend/.env.local` con `NEXT_PUBLIC_API_URL=http://localhost:8000`.
@@ -50,7 +50,7 @@ Antes de producción revisa [OAuth](../OAUTH_SETUP.md).
 
 ## Verificar cambios
 
-Desde raíz: `pnpm test:frontend`, `pnpm test:frontend:coverage`, `pnpm test:e2e`.
+Desde raíz: `bun run test:frontend`, `bun run test:frontend:coverage`, `bun run test:e2e`.
 Tests centralizados en `tests/frontend/`; [guía única](../tests/README.md).
 Vitest ejercita componentes/hooks reales con API simulada; Playwright usa API
 simulada salvo opt-in explícito. Ninguno demuestra calidad jurídica del modelo.

@@ -1,22 +1,18 @@
-FROM node:24.22.1-alpine AS builder
+FROM oven/bun:1-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable
-
 COPY package.json ./
-COPY frontend/package.json frontend/pnpm-lock.yaml ./frontend/
+COPY frontend/package.json frontend/bun.lock ./frontend/
 
-RUN pnpm --dir frontend install --frozen-lockfile
+RUN bun install --cwd frontend --frozen-lockfile
 
 COPY frontend ./frontend
-RUN pnpm --dir frontend run build
+RUN bun run --cwd frontend build
 
-FROM node:24.22.1-alpine AS runtime
+FROM oven/bun:1-alpine AS runtime
 
 WORKDIR /app/frontend
-
-RUN corepack enable
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -26,4 +22,4 @@ COPY --from=builder /app/frontend ./
 
 EXPOSE 3000
 
-CMD ["pnpm", "run", "start"]
+CMD ["bun", "run", "start"]

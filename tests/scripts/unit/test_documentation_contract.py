@@ -37,8 +37,8 @@ def test_frontend_guide_links_to_manifests_and_documents_existing_commands():
         content = (ROOT / name).read_text(encoding="utf-8")
         snippets = re.findall(r"```[^\n]*\n(.*?)```|`([^`\n]+)`", content, re.S)
         for block, inline in snippets:
-            for command in re.findall(r"(?m)^[ \t]*pnpm[ \t]+(?!-)([\w:-]+)", block or inline):
-                assert command in root["scripts"] or command in {"exec", "install"}, (name, command)
+            for command in re.findall(r"(?m)^[ \t]*bun[ \t]+run[ \t]+(?!-)([\w:-]+)", block or inline):
+                assert command in root["scripts"], (name, command)
 
 
 def test_api_documented_explicit_routes_exist_in_current_source():

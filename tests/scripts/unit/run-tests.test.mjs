@@ -45,9 +45,9 @@ test('todos los modos Python usan configuración raíz y las suites Node viven e
     assert.notEqual(index, -1);
     assert.equal(plan[0].args[index + 1], 'pytest.ini');
     assert.ok(!plan[0].args.includes('--run-model-evals') || ['all', 'quality'].includes(mode));
-    const nodeTask = plan.find(task => task.command === process.execPath);
-    if (nodeTask) {
-      assert.deepEqual(nodeTask.args, ['--test', 'tests/scripts/unit/*.test.mjs']);
+    const scriptTask = plan.find(task => task.command === process.execPath);
+    if (scriptTask) {
+      assert.deepEqual(scriptTask.args, ['test', 'tests/scripts/unit']);
     }
   }
   assert.equal(testPlan('python').length, 1);

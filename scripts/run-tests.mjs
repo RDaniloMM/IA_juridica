@@ -66,8 +66,8 @@ export function testPlan(mode, extra = []) {
     args: ['run', '--frozen', '--extra', 'dev', '--inexact', 'pytest', '-c', 'pytest.ini', '-q', ...flags[mode], ...extra],
   }];
   if (mode === 'offline' || mode === 'all' || mode === 'coverage' || mode === 'sonar' || mode === 'scripts') {
-    tasks.push({ name: 'Node / scripts', command: process.execPath,
-      args: ['--test', 'tests/scripts/unit/*.test.mjs'] });
+    tasks.push({ name: 'Bun / scripts', command: process.execPath,
+      args: ['test', 'tests/scripts/unit'] });
     if (mode !== 'scripts') tasks.push(...testPlan(mode === 'coverage' || mode === 'sonar' ? 'frontend-coverage' : 'frontend'));
   }
   if (mode === 'sonar') {

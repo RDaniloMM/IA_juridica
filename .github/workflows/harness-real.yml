@@ -44,20 +44,18 @@ jobs:
           python-version: "3.14.10"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: pnpm
+          bun-version: "1.4.5"
       - name: Dependencias
         run: |
           uv sync --frozen --extra dev
-          pnpm install --frozen-lockfile
+          bun install --frozen-lockfile
       - name: Evaluación real (4 suites; temperatura 0, sin caché, 3 muestras; sin juez LLM)
-        run: pnpm test:harness:real --run-model-evals
+        run: bun run test:harness:real --run-model-evals
       - name: Comparar con la base
         id: compare
-        run: pnpm test:harness:compare --base "$BASE_REF" --head HEAD --run-missing --run-model-evals
+        run: bun run test:harness:compare --base "$BASE_REF" --head HEAD --run-missing --run-model-evals
       - name: Resumen
         if: always()
         run: |
