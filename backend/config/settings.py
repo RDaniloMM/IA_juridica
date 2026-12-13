@@ -1,127 +1,77 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, SecretStr
-from typing import List, Optional, Dict, Any, Literal
+from __future__ import annotations
+
+import hashlib
+import hmac
 import logging
 import os
 from pathlib import Path
+import sys
+from typing import Any, Dict, List, Literal, Optional
+
 from dotenv import load_dotenv
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("ia_juridica.config")
 
-# El entorno del proceso (p. ej. el perfil de dev:full) prevalece sobre .env.
-load_dotenv(override=False)
+_BACKEND_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+_RUNNING_PYTEST = "pytest" in sys.modules or bool(os.getenv("PYTEST_CURRENT_TEST"))
+if not _RUNNING_PYTEST and _BACKEND_ENV_FILE.is_file():
+    # Process environment (for example Cloud Run or dev:full) prevails over backend/.env.
+    load_dotenv(_BACKEND_ENV_FILE, override=False)
+
+_DEFAULT_SECRET_KEY = "your-secret-key-change-in-production"
+_DEFAULT_JWT_SECRET = "CLAVE_SECRETA_DESAROLLO_IA_JURIDICA"
+_DEFAULT_JWT_REFRESH_SECRET = "CLAVE_REFRESH_DESAROLLO_IA_JURIDICA"
+_DEFAULT_ANON_SESSION_SECRET = "local-development-session-secret-change-me"
+_PLACEHOLDER_SECRET_MARKERS = (
+    "change-in-production",
+    "change_in_production",
+    "replace-with",
+    "replace_with",
+)
+
+
+def _is_placeholder_secret(value: str, *defaults: str) -> bool:
+    normalized = (value or "").strip().lower()
+    if not normalized or value in defaults:
+        return True
+    return any(marker in normalized for marker in _PLACEHOLDER_SECRET_MARKERS)
+
 
 class Settings(BaseSettings):
-    """Configuración centralizada del sistema IA Jurídica"""
-    
+    """Configuración centralizada del sistema IA Jurídica."""
+
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=None if _RUNNING_PYTEST else _BACKEND_ENV_FILE,
         env_file_encoding="utf-8",
         case_sensitive=False,
-        extra="ignore"
+        extra="ignore",
     )
-    
-    # Configuración del Servidor
+
+    # Servidor y entorno
     APP_NAME: str = "IA Jurídica"
     APP_VERSION: str = "v8"
     DEBUG: bool = False
-    HOST: str = os.getenv("HOST", "0.0.0.0")
+    HOST: str = "0.0.0.0"
     PORT: int = 8000
-    
-    # Entorno
-    NODE_ENV: str = "development"
     ENVIRONMENT: str = "development"
-    
-    # Configuración de Base de Datos (SurrealDB)
-    # SurrealDB publishes host port 8010: 8000 belongs to the FastAPI backend.
-    SURREAL_URL: str = os.getenv("SURREAL_URL", "ws://127.0.0.1:8010/rpc")
-    SURREAL_USER: str = os.getenv("SURREAL_USER", "root")
-    SURREAL_PASSWORD: str = os.getenv("SURREAL_PASSWORD", "root")
-    SURREAL_NAMESPACE: str = os.getenv("SURREAL_NAMESPACE", "ia_juridica")
-    
-    # Configuración de Redis
-    REDIS_URL: str = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
-    REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
-    REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
-    REDIS_DB: int = int(os.getenv("REDIS_DB", "0"))
-    REDIS_PASSWORD: Optional[str] = os.getenv("REDIS_PASSWORD", None)
 
-    # Configuración de JWT
-    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "CLAVE_SECRETA_DESAROLLO_IA_JURIDICA")
-    JWT_REFRESH_SECRET_KEY: str = os.getenv("JWT_REFRESH_SECRET_KEY", "CLAVE_REFRESH_DESAROLLO_IA_JURIDICA")
+    # Base de datos (SurrealDB v4; puerto host 8010 porque 8000 pertenece a FastAPI)
+    SURREAL_URL: str = "ws://127.0.0.1:8010/rpc"
+    SURREAL_USER: str = "root"
+    SURREAL_PASSWORD: str = "root"
+    SURREAL_NAMESPACE: str = "ia_juridica"
+
+    # Redis
+    REDIS_URL: str = "redis://127.0.0.1:6379"
+
+    # Seguridad, sesiones y JWT
+    SECRET_KEY: str = _DEFAULT_SECRET_KEY
+    JWT_SECRET_KEY: str = _DEFAULT_JWT_SECRET
+    JWT_REFRESH_SECRET_KEY: str = _DEFAULT_JWT_REFRESH_SECRET
     JWT_ALGORITHM: str = "HS256"
-    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    
-    # Configuración de OpenAI (legacy)
-    OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-5-mini"
-    OPENAI_MAX_COMPLETION_TOKENS: int = 1500
-    OPENAI_TEMPERATURE: float = 0.7
-
-    # Recuperación SAT híbrida con Voyage dense + rerank (cacheados en SurrealDB sat_voyage).
-    SAT_VOYAGE_ENABLED: bool = True
-    VOYAGE_API_KEY: SecretStr = SecretStr("")
-    VOYAGE_DIMENSION: Literal[256, 512, 1024, 2048] = 1024
-    VOYAGE_DAILY_REQUESTS: int = Field(default=1000, ge=1, le=50000)
-    VOYAGE_DAILY_TOKEN_RESERVATION: int = Field(default=2000000, ge=1)
-    VOYAGE_REQUESTS_PER_MINUTE: int = Field(default=60, ge=1)
-    VOYAGE_TOKEN_BOUND_PER_MINUTE: int = Field(default=120000, ge=1)
-    VOYAGE_RERANK_MAX_BYTES: int = Field(default=32000, ge=4096, le=550000)
-    
-    # Configuración de Cohere (principal)
-    COHERE_API_KEY: str = os.getenv("COHERE_API_KEY", "")
-    COHERE_EMBED_MODEL: str = "embed-multilingual-v3.0"
-    COHERE_RERANK_MODEL: str = "rerank-multilingual-v3.0"
-    COHERE_LLM_MODEL: str = "command-r7b-12-2024"
-    COHERE_MAX_TOKENS: int = 4096
-    COHERE_TEMPERATURE: float = 0.2
-    COHERE_THINKING_ENABLED: bool = False
-    COHERE_THINKING_TOKEN_BUDGET: Optional[int] = Field(default=None, ge=1)
-    
-    # Configuración de Knowledge Graph local
-    LOAD_LOCAL_KG: bool = os.getenv("LOAD_LOCAL_KG", "false").lower() == "true"  # Deshabilitado en producción
-    
-    # Configuración de Reranking
-    RERANK_TOP_K: int = 5
-    RERANK_CANDIDATES: int = 50
-    
-    # Configuración de Documentos
-    DOCS_ROOT_DIR: str = "../docs"
-    RAW_PDF_DIR: str = "../docs/raw_pdfs"
-    PROCESSED_DIR: str = "../docs/processed"
-    KNOWLEDGE_GRAPH_DIR: str = "../docs/knowledge_graph"
-    FAILED_DIR: str = "../docs/failed"
-
-    # Configuración de carga de documentos (Contexto Largo vs RAG)
-    MAX_UPLOAD_TOKENS: int = int(os.getenv("MAX_UPLOAD_TOKENS", "5000"))  # Umbral para contexto largo
-    ENABLE_UPLOAD_RAG_FALLBACK: bool = os.getenv("ENABLE_UPLOAD_RAG_FALLBACK", "true").lower() == "true"
-
-    # Configuración de RAG
-    # SAT es el único motor de recuperación: corpus normativo versionado y trazable.
-    RAG_ENGINE: str = "sat"
-    SAT_AS_OF: Optional[str] = None
-    EMBEDDING_MODEL: str = "embed-multilingual-v3.0"
-    EMBEDDING_DIM: int = 1024
-    MAX_CHUNK_SIZE: int = 1000
-    CHUNK_OVERLAP: int = 200
-    EMBEDDING_BATCH_SIZE: int = 96  # Límite de Cohere por llamada
-    
-    # Configuración de Evaluación
-    EVALUATION_ENABLED: bool = True
-    DEEPEVAL_API_KEY: Optional[str] = None
-    EVALUATION_THRESHOLD: float = 0.7
-    
-    # Configuración de Logging
-    LOG_LEVEL: str = "INFO"
-    LOG_FILE: str = "./logs/juridica.log"
-    LOG_MAX_SIZE: str = "10MB"
-    LOG_BACKUP_COUNT: int = 5
-    
-    # Configuración de Seguridad
-    SECRET_KEY: str = "your-secret-key-change-in-production"
-    JWT_EXPIRE_MINUTES: int = 30
-    ANONYMOUS_SESSION_SECRET: str = "local-development-session-secret-change-me"
+    ANONYMOUS_SESSION_SECRET: str = _DEFAULT_ANON_SESSION_SECRET
     ANONYMOUS_SESSION_COOKIE_NAME: str = "ia_juridica_session"
     ANONYMOUS_SESSION_COOKIE_DOMAIN: Optional[str] = None
     ANONYMOUS_SESSION_COOKIE_SAMESITE: str = "lax"
@@ -130,97 +80,91 @@ class Settings(BaseSettings):
     ADMIN_ENDPOINTS_ENABLED: bool = False
     ADMIN_API_KEY: Optional[str] = None
     API_DOCS_ENABLED: Optional[bool] = None
-    
-    # Configuración OAuth 2.0 Google
-    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
-    GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
-    GOOGLE_REDIRECT_URI: str = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8000/auth/google/callback")
-    GOOGLE_FRONTEND_CALLBACK_URI: str = os.getenv("GOOGLE_FRONTEND_CALLBACK_URI", "http://localhost:3000/auth/callback")
+
+    # OAuth 2.0 Google
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "http://localhost:8000/auth/google/callback"
+    GOOGLE_FRONTEND_CALLBACK_URI: str = "http://localhost:3000/auth/callback"
     GOOGLE_AUTHORIZATION_URL: str = "https://accounts.google.com/o/oauth2/v2/auth"
     GOOGLE_TOKEN_URL: str = "https://oauth2.googleapis.com/token"
     GOOGLE_USERINFO_URL: str = "https://www.googleapis.com/oauth2/v2/userinfo"
-    
-    # Configuración de Rate Limiting
+
+    # Recuperación SAT híbrida con Voyage dense + rerank (cacheados en SurrealDB sat_voyage)
+    RAG_ENGINE: str = "sat"
+    SAT_AS_OF: Optional[str] = None
+    SAT_VOYAGE_ENABLED: bool = True
+    VOYAGE_API_KEY: SecretStr = SecretStr("")
+    VOYAGE_DIMENSION: Literal[256, 512, 1024, 2048] = 1024
+    VOYAGE_DAILY_REQUESTS: int = Field(default=1000, ge=1, le=50000)
+    VOYAGE_DAILY_TOKEN_RESERVATION: int = Field(default=2000000, ge=1)
+    VOYAGE_REQUESTS_PER_MINUTE: int = Field(default=60, ge=1)
+    VOYAGE_TOKEN_BOUND_PER_MINUTE: int = Field(default=120000, ge=1)
+    VOYAGE_RERANK_MAX_BYTES: int = Field(default=32000, ge=4096, le=550000)
+
+    # Cohere (LLM principal, chunking semántico y harness)
+    COHERE_API_KEY: str = ""
+    COHERE_EMBED_MODEL: str = "embed-v5.0-fast"
+    COHERE_RERANK_MODEL: str = "rerank-v5.0-fast"
+    COHERE_LLM_MODEL: str = "command-a-plus-05-2026"
+    COHERE_MAX_TOKENS: int = 4096
+    COHERE_TEMPERATURE: float = 0.25
+    COHERE_THINKING_ENABLED: bool = False
+    COHERE_THINKING_TOKEN_BUDGET: Optional[int] = Field(default=None, ge=1)
+    EMBEDDING_DIM: int = 1024
+    EMBEDDING_BATCH_SIZE: int = 96
+    RERANK_TOP_K: int = 5
+    RERANK_CANDIDATES: int = 50
+
+    # Rate limiting y timeouts
     RATE_LIMIT_ENABLED: bool = True
-    RATE_LIMIT_REQUESTS: int = 100
-    RATE_LIMIT_WINDOW: int = 900
-    RATE_LIMIT_WINDOW_MS: int = 900000
-    RATE_LIMIT_MAX_REQUESTS: int = 100
     RATE_LIMIT_STORAGE_URI: str = "memory://"
     LLM_RATE_LIMIT: str = "10/minute"
-    STREAM_PIPELINE_TIMEOUT_SECONDS: float = float(os.getenv("STREAM_PIPELINE_TIMEOUT_SECONDS", "120"))
-    # Red de seguridad del watchdog de StreamGuard: debe superar al plazo del pipeline.
-    STREAM_IDLE_TIMEOUT_SECONDS: float = float(os.getenv("STREAM_IDLE_TIMEOUT_SECONDS", "135"))
+    TTS_RATE_LIMIT: str = "60/minute"
     CONVERSATION_CREATE_RATE_LIMIT: str = "20/hour"
     ADMIN_RATE_LIMIT: str = "5/hour"
     TELEMETRY_RATE_LIMIT: str = "120/minute"
     FEEDBACK_RATE_LIMIT: str = "30/hour"
     QUALITY_RATE_LIMIT: str = "60/minute"
-    # Cola de feedback (JSON local). Con disco efímero se pierde al reiniciar.
-    FEEDBACK_DIR: str = os.getenv("FEEDBACK_DIR", "./data/feedback")
     SESSION_BOOTSTRAP_RATE_LIMIT: str = "20/hour"
-    
-    # Configuración de CORS
+    STREAM_PIPELINE_TIMEOUT_SECONDS: float = 120.0
+    # Red de seguridad del watchdog de StreamGuard: debe superar al plazo del pipeline.
+    STREAM_IDLE_TIMEOUT_SECONDS: float = 135.0
+    # Cola de feedback (JSON local). Con disco efímero se pierde al reiniciar.
+    FEEDBACK_DIR: str = "./data/feedback"
+
+    # CORS
     CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:3001"]
     CORS_ALLOW_CREDENTIALS: bool = True
     CORS_ALLOW_METHODS: List[str] = ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
     CORS_ALLOW_HEADERS: List[str] = ["Content-Type", "X-API-Key", "X-Request-ID", "Authorization", "Cookie"]
-    
-    # Configuración de Archivos
+
+    # Archivos, evaluación, traducción y caché LLM
     MAX_FILE_SIZE: int = 50 * 1024 * 1024
-    ALLOWED_FILE_TYPES: List[str] = [".pdf", ".doc", ".docx", ".txt"]
-    
-    # Configuración de Traducción
+    EVALUATION_ENABLED: bool = True
     TRANSLATION_ENABLED: bool = True
-    TRANSLATION_METHOD: str = "google_translate"
-
-    # Configuración de HuggingFace
-    HF_HOME: Optional[str] = os.getenv("HF_HOME", None)
-    
-    # Configuración de Monitoreo
-    OPIK_ENABLED: bool = False
-    OPIK_API_KEY: Optional[str] = None
-    OPIK_PROJECT: str = "ia-juridica"
-    
-    # Configuración de Cache
-    CACHE_ENABLED: bool = True
     CACHE_TTL: int = 3600
-    CACHE_MAX_SIZE: int = int(os.getenv("CACHE_MAX_SIZE", "128"))
-    
-    # Configuración de PDF
-    PDF_GENERATION_ENABLED: bool = True
-    PDF_TEMPLATE_DIR: str = "./templates/pdf"
-    PDF_OUTPUT_DIR: str = "./temp/pdfs"
-    
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self._create_directories()
-    
-    def _create_directories(self):
-        """Crea directorios necesarios"""
-        directories = [
-            self.DOCS_ROOT_DIR,
-            self.RAW_PDF_DIR,
-            self.PROCESSED_DIR,
-            self.KNOWLEDGE_GRAPH_DIR,
-            self.FAILED_DIR,
-            self.LOG_FILE.rsplit('/', 1)[0],
-            self.PDF_OUTPUT_DIR,
-            self.PDF_TEMPLATE_DIR
-        ]
+    CACHE_MAX_SIZE: int = 128
 
-        # No crear HF_HOME automáticamente porque podría estar en otra unidad
-        # HuggingFace lo creará cuando sea necesario
+    def model_post_init(self, __context: Any) -> None:
+        if (
+            self.JWT_SECRET_KEY == _DEFAULT_JWT_SECRET
+            and not _is_placeholder_secret(self.SECRET_KEY, _DEFAULT_SECRET_KEY)
+        ):
+            self.JWT_SECRET_KEY = self.SECRET_KEY
+        if (
+            self.JWT_REFRESH_SECRET_KEY == _DEFAULT_JWT_REFRESH_SECRET
+            and not _is_placeholder_secret(self.JWT_SECRET_KEY, _DEFAULT_JWT_SECRET)
+        ):
+            self.JWT_REFRESH_SECRET_KEY = hmac.new(
+                self.JWT_SECRET_KEY.encode("utf-8"),
+                b"jwt-refresh",
+                hashlib.sha256,
+            ).hexdigest()
 
-        for directory in directories:
-            try:
-                Path(directory).mkdir(parents=True, exist_ok=True)
-            except (OSError, PermissionError) as e:
-                logger.warning("Could not create directory %s: %s", directory, type(e).__name__)
-    
     def is_development(self) -> bool:
         return self.DEBUG or self.ENVIRONMENT.lower() == "development"
-    
+
     def is_production(self) -> bool:
         return not self.is_development()
 
@@ -231,16 +175,7 @@ class Settings(BaseSettings):
 
     def session_cookie_secure(self) -> bool:
         return self.is_production() or self.ANONYMOUS_SESSION_COOKIE_SECURE
-    
-    def get_openai_config(self) -> dict:
-        """Configuración de OpenAI (heredada)."""
-        return {
-            "api_key": self.OPENAI_API_KEY,
-            "model": self.OPENAI_MODEL,
-            "max_completion_tokens": self.OPENAI_MAX_COMPLETION_TOKENS,
-            "temperature": self.OPENAI_TEMPERATURE
-        }
-    
+
     def get_cohere_config(self) -> Dict[str, Any]:
         """Configuración de Cohere (principal)."""
         return {
@@ -254,17 +189,7 @@ class Settings(BaseSettings):
             "rerank_top_k": self.RERANK_TOP_K,
             "rerank_candidates": self.RERANK_CANDIDATES,
         }
-    
-    def get_rag_config(self) -> dict:
-        return {
-            "engine": self.RAG_ENGINE,
-            "embedding_model": self.EMBEDDING_MODEL,
-            "embedding_dim": self.EMBEDDING_DIM,
-            "max_chunk_size": self.MAX_CHUNK_SIZE,
-            "chunk_overlap": self.CHUNK_OVERLAP,
-            "working_dir": self.KNOWLEDGE_GRAPH_DIR
-        }
-    
+
     def validate_configuration(self) -> dict:
         issues = []
         warnings = []
@@ -273,23 +198,37 @@ class Settings(BaseSettings):
         if self.SAT_AS_OF:
             try:
                 from datetime import date
+
                 if date.fromisoformat(self.SAT_AS_OF).isoformat() != self.SAT_AS_OF:
                     raise ValueError()
             except ValueError:
                 issues.append("SAT_AS_OF debe tener formato YYYY-MM-DD")
-        
+
         if not self.COHERE_API_KEY:
             issues.append("COHERE_API_KEY no está configurada")
-        
-        if not self.OPENAI_API_KEY:
-            warnings.append("OPENAI_API_KEY no está configurada (legacy, opcional)")
-        
+
         if self.is_production():
             if (
                 len(self.ANONYMOUS_SESSION_SECRET.encode("utf-8")) < 32
-                or self.ANONYMOUS_SESSION_SECRET == "local-development-session-secret-change-me"
+                or _is_placeholder_secret(self.ANONYMOUS_SESSION_SECRET, _DEFAULT_ANON_SESSION_SECRET)
             ):
-                issues.append("ANONYMOUS_SESSION_SECRET debe ser aleatorio y tener al menos 32 bytes en producción")
+                issues.append(
+                    "ANONYMOUS_SESSION_SECRET debe ser aleatorio y tener al menos 32 bytes en producción"
+                )
+            if (
+                len(self.JWT_SECRET_KEY.encode("utf-8")) < 32
+                or _is_placeholder_secret(self.JWT_SECRET_KEY, _DEFAULT_JWT_SECRET, _DEFAULT_SECRET_KEY)
+            ):
+                issues.append(
+                    "JWT_SECRET_KEY (o SECRET_KEY) debe ser aleatorio y tener al menos 32 bytes en producción"
+                )
+            if (
+                len(self.JWT_REFRESH_SECRET_KEY.encode("utf-8")) < 32
+                or _is_placeholder_secret(self.JWT_REFRESH_SECRET_KEY, _DEFAULT_JWT_REFRESH_SECRET)
+            ):
+                issues.append(
+                    "JWT_REFRESH_SECRET_KEY debe ser aleatorio y tener al menos 32 bytes en producción"
+                )
             if not self.session_cookie_secure():
                 issues.append("La cookie anónima debe usar Secure en producción")
             if "*" in self.CORS_ORIGINS or not self.CORS_ORIGINS:
@@ -307,21 +246,24 @@ class Settings(BaseSettings):
             issues.append("SameSite=None requiere Secure")
         if self.ADMIN_ENDPOINTS_ENABLED and not self.ADMIN_API_KEY:
             issues.append("ADMIN_API_KEY es obligatoria cuando los endpoints admin están habilitados")
-        
+
         if self.EMBEDDING_DIM != 1024:
-            warnings.append(f"EMBEDDING_DIM es {self.EMBEDDING_DIM}, se esperan 1024 para Cohere embed-multilingual-v3.0")
-        
+            warnings.append(
+                f"EMBEDDING_DIM es {self.EMBEDDING_DIM}, se esperan 1024 para {self.COHERE_EMBED_MODEL}"
+            )
+
         return {
             "valid": len(issues) == 0,
             "issues": issues,
             "warnings": warnings,
-            "configuration_summary":{
+            "configuration_summary": {
                 "app_name": self.APP_NAME,
                 "version": self.APP_VERSION,
                 "llm_provider": "cohere",
                 "llm_model": self.COHERE_LLM_MODEL,
                 "embed_model": self.COHERE_EMBED_MODEL,
-            }
+            },
         }
+
 
 settings = Settings()

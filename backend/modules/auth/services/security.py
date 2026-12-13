@@ -1,4 +1,3 @@
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 import bcrypt
@@ -6,9 +5,11 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "CLAVE_SECRETA_DESAROLLO_IA_JURIDICA")
-REFRESH_SECRET_KEY = os.getenv("JWT_REFRESH_SECRET_KEY", "CLAVE_REFRESH_DESAROLLO_IA_JURIDICA")
-ALGORITHM = "HS256"
+from config.settings import settings
+
+SECRET_KEY = settings.JWT_SECRET_KEY
+REFRESH_SECRET_KEY = settings.JWT_REFRESH_SECRET_KEY
+ALGORITHM = settings.JWT_ALGORITHM
 
 # OAuth2 scheme para token en header Authorization: Bearer <token>
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
