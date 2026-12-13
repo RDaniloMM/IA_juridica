@@ -88,6 +88,7 @@ export function ChatHeader({
 }: ChatHeaderProps) {
   const t = i18n[currentLanguage];
   const { user, isAuthenticated, logout } = useAuth();
+  const displayName = user?.full_name || user?.username || 'Usuario';
   const router = useRouter();
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
@@ -165,7 +166,13 @@ export function ChatHeader({
             type="button"
             onClick={handleAuth}
             disabled={isAuthenticating}
-            aria-label={isAuthenticated ? t.logout : t.login}
+            aria-label={
+              isAuthenticating
+                ? 'Autenticando...'
+                : isAuthenticated
+                  ? `${displayName}, ${t.logout}`
+                  : t.login
+            }
             className="flex items-center gap-2 min-h-[44px] px-4 rounded-lg text-sm font-extrabold
               border-2 border-slate-900 dark:border-slate-300
               bg-white hover:bg-slate-100
@@ -184,13 +191,14 @@ export function ChatHeader({
                 {user?.picture ? (
                   <img
                     src={user.picture}
-                    alt={user.username || 'Usuario'}
+                    alt=""
+                    aria-hidden="true"
                     className="w-6 h-6 rounded-full object-cover"
                   />
                 ) : (
                   <User className="w-4 h-4" />
                 )}
-                <span className="hidden sm:inline">{user?.full_name || user?.username || 'Usuario'}</span>
+                <span className="hidden sm:inline">{displayName}</span>
                 <LogOut className="w-4 h-4" />
               </>
             ) : (
