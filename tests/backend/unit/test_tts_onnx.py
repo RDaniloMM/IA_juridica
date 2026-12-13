@@ -38,12 +38,12 @@ def test_tokenize_mms_vocab_interleaves_blanks_and_filters_unknowns():
     assert _tokenize_mms_vocab("ri", vocab, add_blank=False) == [14, 3]
 
 
-def test_encode_wav_bytes_produces_valid_pcm16_wav_without_soundfile(monkeypatch):
+def test_encode_wav_bytes_produces_valid_pcm16_wav_without_soundfile_or_scipy(monkeypatch):
     real_import = builtins.__import__
 
     def fake_import(name, *args, **kwargs):
-        if name == "soundfile":
-            raise ImportError("soundfile not installed")
+        if name == "soundfile" or name == "scipy" or name.startswith("scipy."):
+            raise ImportError(f"{name} not installed")
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)

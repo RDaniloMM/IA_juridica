@@ -20,7 +20,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip install --no-cache-dir \
     "fastapi==0.142.2" \
     "starlette==1.7.0" \
-    "uvicorn[standard]==0.54.0" \
+    "uvicorn==0.54.0" \
+    "uvloop==0.23.0" \
+    "httptools==0.8.0" \
     "pydantic==2.13.5" \
     "pydantic-settings==2.15.0" \
     "cohere==7.2.0" \
@@ -32,7 +34,6 @@ RUN pip install --no-cache-dir \
     "slowapi==0.1.10" \
     "python-dotenv==1.2.4" \
     "loguru==0.7.3" \
-    "googletrans==4.0.2" \
     "deep-translator==1.11.4" \
     "email-validator==2.3.0" \
     "pyjwt==2.15.1" \
@@ -41,7 +42,6 @@ RUN pip install --no-cache-dir \
     "surrealdb==3.0.0" \
     "bm25s==0.3.16" \
     "networkx==3.7" \
-    "scipy==1.18.1" \
     "onnxruntime==1.32.0" \
     "markdown-it-py==4.2.0" \
     && find /usr/local/lib/python3.14/site-packages -name "*.pyc" -delete \
@@ -52,9 +52,8 @@ RUN useradd --create-home appuser
 
 COPY --chown=appuser:appuser backend /app/backend
 
-# Strip build/test artifacts and corpus dump (already loaded in SurrealDB on dikaria-vps).
+# Strip build/test artifacts (sat_graph.surql.gz is excluded via Dockerfile.cloudrun.dockerignore).
 RUN rm -rf /app/backend/.pytest_cache /app/backend/.deepeval /app/backend/logs \
-           /app/backend/docs/sat_graph.surql.gz \
     && find /app/backend -type d -name "__pycache__" -exec rm -rf {} + \
     && install -d -o appuser -g appuser \
         /app/docs/raw_pdfs \

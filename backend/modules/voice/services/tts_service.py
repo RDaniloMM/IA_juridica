@@ -2,7 +2,7 @@
 
 Soporta dos backends sin acoplarse al proveedor cloud:
 1. PyTorch + Transformers local (`facebook/mms-tts-quz`) cuando están instalados.
-2. ONNX Runtime liviano (`onnxruntime` + `scipy.io.wavfile`) leyendo el modelo
+2. ONNX Runtime liviano (`onnxruntime` + `wave` de la biblioteca estándar) leyendo el modelo
    exportado desde `ObjectStore` (local o GCS) en contenedores slim como Cloud Run.
 """
 import asyncio
@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 import threading
 from typing import Optional
+import wave
 
 from markdown_it import MarkdownIt
 
@@ -108,7 +109,7 @@ def _tokenize_mms_vocab(text: str, vocab: dict[str, int], *, add_blank: bool = T
 
 
 def _encode_wav_bytes(audio_array, sampling_rate: int = 16000) -> bytes:
-    """Codifica un arreglo float32 [-1, 1] a WAV PCM16 usando soundfile o scipy."""
+    """Codifica un arreglo float32 [-1, 1] a WAV PCM16 usando soundfile o wave."""
     import numpy as np
 
     clipped = np.clip(np.asarray(audio_array, dtype=np.float32).squeeze(), -1.0, 1.0)
@@ -118,10 +119,12 @@ def _encode_wav_bytes(audio_array, sampling_rate: int = 16000) -> bytes:
 
         sf.write(buffer, clipped, sampling_rate, format="WAV")
     except ImportError:
-        from scipy.io import wavfile
-
-        pcm16 = (clipped * 32767.0).astype(np.int16)
-        wavfile.write(buffer, sampling_rate, pcm16)
+        pcm16 = (clipped * 32767.0).astype("<i2")
+        with wave.open(buffer, "wb") as wav_file:
+            wav_file.setnchannels(1 if pcm16.ndim == 1 else pcm16.shape[1])
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(sampling_rate)
+            wav_file.writeframes(pcm16.tobytes())
     buffer.seek(0)
     return buffer.read()
 
