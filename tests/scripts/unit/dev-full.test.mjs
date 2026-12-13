@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
   CORE_SERVICES,
-  CONTAINER_CLI,
   SURREAL_VOLUME,
   BACKEND_HEALTH_URL,
   composeUpArgs,
@@ -82,12 +81,22 @@ test("development startup ensures the external SurrealDB volume before compose u
 });
 
 test("Compose file defines only SurrealDB and Redis services", () => {
-  const cwd = fileURLToPath(new URL("../../../", import.meta.url));
-  const defaults = spawnSync(CONTAINER_CLI, ["compose", "config", "--services"], {
-    cwd, encoding: "utf8",
-  });
-  if (defaults.error?.code === "ENOENT" || defaults.status !== 0) return;
-  assert.deepEqual(defaults.stdout.trim().split(/\r?\n/).sort(), ["redis", "surreal"]);
+  const composePath = fileURLToPath(new URL("../../../docker-compose.yml", import.meta.url));
+  const lines = readFileSync(composePath, "utf8").split(/\r?\n/);
+  const services = [];
+  let inServices = false;
+  for (const line of lines) {
+    if (/^services:\s*$/.test(line)) {
+      inServices = true;
+      continue;
+    }
+    if (inServices && /^\S/.test(line) && !/^\s*#/.test(line)) break;
+    if (inServices) {
+      const match = /^  ([A-Za-z0-9_-]+):\s*$/.exec(line);
+      if (match) services.push(match[1]);
+    }
+  }
+  assert.deepEqual(services.sort(), ["redis", "surreal"]);
 });
 
 test("SAT uses the SurrealDB corpus initializer", async () => {
