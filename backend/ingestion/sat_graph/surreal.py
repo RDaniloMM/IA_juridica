@@ -52,6 +52,9 @@ _SCHEMAS_READY: set[str] = set()
 _CHAT_CACHE = OrderedDict()
 _CHAT_CACHE_LOCK = RLock()
 _MAX_CHAT_CACHE_ENTRIES = 4
+_REV_META_CACHE = OrderedDict()
+_REV_META_CACHE_LOCK = RLock()
+_MAX_REV_META_CACHE_ENTRIES = 32
 _REVISION_RID = RecordID("sat_chat_revision", "1")
 
 # export() is revision-bound exactly like the chat snapshots: a write bumps the
@@ -109,20 +112,36 @@ def _record_id(value):
     return getattr(value, "id", getattr(value, "record_id", value))
 
 
-def _cache_get(key):
-    with _CHAT_CACHE_LOCK:
-        if key in _CHAT_CACHE:
-            _CHAT_CACHE.move_to_end(key)
-            return _CHAT_CACHE[key]
+def _lru_get(cache, lock, key):
+    with lock:
+        if key in cache:
+            cache.move_to_end(key)
+            return cache[key]
     return None
 
 
+def _lru_put(cache, lock, max_entries, key, value):
+    with lock:
+        cache[key] = value
+        cache.move_to_end(key)
+        while len(cache) > max_entries:
+            cache.popitem(last=False)
+
+
+def _cache_get(key):
+    return _lru_get(_CHAT_CACHE, _CHAT_CACHE_LOCK, key)
+
+
 def _cache_put(key, value):
-    with _CHAT_CACHE_LOCK:
-        _CHAT_CACHE[key] = value
-        _CHAT_CACHE.move_to_end(key)
-        while len(_CHAT_CACHE) > _MAX_CHAT_CACHE_ENTRIES:
-            _CHAT_CACHE.popitem(last=False)
+    _lru_put(_CHAT_CACHE, _CHAT_CACHE_LOCK, _MAX_CHAT_CACHE_ENTRIES, key, value)
+
+
+def _rev_meta_get(key):
+    return _lru_get(_REV_META_CACHE, _REV_META_CACHE_LOCK, key)
+
+
+def _rev_meta_put(key, value):
+    _lru_put(_REV_META_CACHE, _REV_META_CACHE_LOCK, _MAX_REV_META_CACHE_ENTRIES, key, value)
 
 
 class _Cursor:
@@ -631,7 +650,7 @@ class SurrealSATGraphStore(SATGraphStore):
         with self._connection() as conn:
             revision = _revision_from_conn(conn)
             key = (self.schema, "rev_meta", resource_id, revision)
-            cached = _cache_get(key)
+            cached = _rev_meta_get(key)
             if cached is not None:
                 return cached
             work_rows = _q(
@@ -659,7 +678,7 @@ class SurrealSATGraphStore(SATGraphStore):
                 return None
             if not rev_ids:
                 meta = {"id": resource_id, "edition": None, "directory": None, "candidate_pdf": None, "evidence_id": None}
-                _cache_put(key, meta)
+                _rev_meta_put(key, meta)
                 return meta
             rev_rows = _q(
                 conn,
@@ -682,7 +701,7 @@ class SurrealSATGraphStore(SATGraphStore):
                     "candidate_pdf": rev.get("candidate_pdf"),
                     "evidence_id": rev.get("evidence_id"),
                 }
-            _cache_put(key, meta)
+            _rev_meta_put(key, meta)
             return meta
 
     def list_candidate_parses(self) -> dict[str, str]:

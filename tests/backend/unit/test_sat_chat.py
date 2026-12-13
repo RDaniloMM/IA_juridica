@@ -421,3 +421,80 @@ def test_prune_superseded_chat_graph_drops_superseded_ctvs_and_orphan_clvs():
     assert [e["id"] for e in kept_edges] == ["e2"]
 
 
+def test_surreal_rev_meta_cache_does_not_evict_chat_snapshot():
+    from contextlib import contextmanager
+    import json
+    from ingestion.sat_graph import surreal as surreal_mod
+
+    class FakeResult:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def execute(self):
+            return [self._rows]
+
+    class FakeConn:
+        def __init__(self):
+            self.node_scans = 0
+            self.rev_meta_queries = 0
+
+        def query(self, sql, params=None):
+            params = params or {}
+            if "SELECT revision FROM $rid" in sql:
+                return FakeResult([{"revision": 3}])
+            if sql == "SELECT nid AS id, kind, payload FROM sat_nodes":
+                self.node_scans += 1
+                return FakeResult([
+                    {"id": "pe:ley:1", "kind": "Resource", "payload": json.dumps({"title": "Ley 1"})},
+                ])
+            if sql == "SELECT nid AS id, source, predicate, target, payload FROM sat_edges":
+                return FakeResult([])
+            if "kind='Work' AND resource_id=$rid" in sql:
+                self.rev_meta_queries += 1
+                return FakeResult([{"id": f"work:{params['rid']}"}])
+            if "kind='CTV' AND work_id IN $wids" in sql:
+                return FakeResult([{"payload": json.dumps({"work_id": params["wids"][0]})}])
+            return FakeResult([])
+
+    fake_conn = FakeConn()
+    store = surreal_mod.SurrealSATGraphStore.__new__(surreal_mod.SurrealSATGraphStore)
+    store.schema = "test_rev_meta_isolation"
+    store.ensure_schema = lambda: None
+
+    @contextmanager
+    def _fake_connection():
+        yield fake_conn
+
+    store._connection = _fake_connection
+
+    saved_chat = dict(surreal_mod._CHAT_CACHE)
+    saved_rev_meta = dict(getattr(surreal_mod, "_REV_META_CACHE", {}))
+    try:
+        surreal_mod._CHAT_CACHE.clear()
+        if hasattr(surreal_mod, "_REV_META_CACHE"):
+            surreal_mod._REV_META_CACHE.clear()
+
+        first_snapshot = store.chat_snapshot()
+        assert fake_conn.node_scans == 1
+
+        for idx in range(surreal_mod._MAX_CHAT_CACHE_ENTRIES + 2):
+            meta = store.document_revision_meta(f"pe:ley:{idx}")
+            assert meta is not None
+            assert meta["id"] == f"pe:ley:{idx}"
+
+        second_snapshot = store.chat_snapshot()
+        assert second_snapshot is first_snapshot
+        assert fake_conn.node_scans == 1
+
+        before_repeat = fake_conn.rev_meta_queries
+        assert store.document_revision_meta("pe:ley:0")["id"] == "pe:ley:0"
+        assert fake_conn.rev_meta_queries == before_repeat
+    finally:
+        surreal_mod._CHAT_CACHE.clear()
+        surreal_mod._CHAT_CACHE.update(saved_chat)
+        if hasattr(surreal_mod, "_REV_META_CACHE"):
+            surreal_mod._REV_META_CACHE.clear()
+            surreal_mod._REV_META_CACHE.update(saved_rev_meta)
+
+
+
