@@ -206,3 +206,98 @@ async def test_tts_service_reads_and_writes_redis_cache_across_restarts(monkeypa
     service._synthesize_onnx_sync = should_not_run
     audio = await service.synthesize_quechua("Alli punchaw")
     assert audio == wav_fixture
+
+
+@pytest.mark.asyncio
+async def test_tts_service_pytorch_path_uses_ram_and_redis_cache_without_loading_weights(monkeypatch):
+    from database.redis_adapter import redis_adapter
+
+    fake_store: dict[str, str] = {}
+
+    class FakeRedisClient:
+        async def get(self, key: str):
+            return fake_store.get(key)
+
+        async def setex(self, key: str, ttl: int, value: str):
+            fake_store[key] = value
+            return True
+
+    monkeypatch.setattr(redis_adapter, "client", FakeRedisClient())
+
+    service = object.__new__(TTSService)
+    service.mms_available = True
+    service._onnx_enabled = False
+    service._torch_enabled = True
+    service.mms_model = None
+    service.mms_tokenizer = None
+    service._wav_cache = __import__("collections").OrderedDict()
+    service._wav_cache_lock = __import__("threading").Lock()
+
+    calls = 0
+
+    class FakeTorch:
+        class _Ctx:
+            def __enter__(self):
+                return None
+
+            def __exit__(self, *args):
+                return False
+
+        class cuda:
+            @staticmethod
+            def is_available():
+                return False
+
+        @classmethod
+        def inference_mode(cls):
+            return cls._Ctx()
+
+    class FakeWaveform:
+        def squeeze(self):
+            return self
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return np.full(800, 0.05, dtype=np.float32)
+
+    class FakeModel:
+        def __call__(self, **_kwargs):
+            nonlocal calls
+            calls += 1
+            return SimpleNamespace(waveform=FakeWaveform())
+
+    service._torch = FakeTorch
+    service.mms_tokenizer = lambda _text, return_tensors="pt": {"input_ids": [1, 2]}
+    service.mms_model = FakeModel()
+
+    first = await service.synthesize_quechua("Alli punchaw")
+    assert first is not None and first[:4] == b"RIFF"
+    assert calls == 1
+    assert len(fake_store) == 1
+
+    # Second call hits in-process RAM cache without re-running PyTorch.
+    second = await service.synthesize_quechua("Alli punchaw")
+    assert second == first
+    assert calls == 1
+
+    # Clearing RAM + dropping weights still hits Redis without calling _ensure_torch_model.
+    service._wav_cache.clear()
+    service.mms_model = None
+    service.mms_tokenizer = None
+    service._ensure_torch_model = lambda: (_ for _ in ()).throw(AssertionError("should not load PyTorch on Redis hit"))
+    third = await service.synthesize_quechua("Alli punchaw")
+    assert third == first
+
+
+def test_tts_endpoint_uses_dedicated_tts_rate_limit():
+    from pathlib import Path
+    from config.settings import settings
+
+    assert hasattr(settings, "TTS_RATE_LIMIT")
+    assert settings.TTS_RATE_LIMIT != settings.LLM_RATE_LIMIT
+    queries_source = Path("backend/routers/queries.py").read_text(encoding="utf-8")
+    tts_section = queries_source.split('@router.post("/tts/synthesize")', 1)[1][:200]
+    assert "settings.TTS_RATE_LIMIT" in tts_section
+

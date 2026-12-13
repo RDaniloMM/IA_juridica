@@ -318,20 +318,28 @@ class TTSService:
         )
 
     def _cache_get(self, normalized_text: str) -> Optional[bytes]:
+        cache = getattr(self, "_wav_cache", None)
+        lock = getattr(self, "_wav_cache_lock", None)
+        if cache is None or lock is None:
+            return None
         key = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
-        with self._wav_cache_lock:
-            cached = self._wav_cache.get(key)
+        with lock:
+            cached = cache.get(key)
             if cached is not None:
-                self._wav_cache.move_to_end(key)
+                cache.move_to_end(key)
             return cached
 
     def _cache_put(self, normalized_text: str, wav_bytes: bytes) -> None:
+        cache = getattr(self, "_wav_cache", None)
+        lock = getattr(self, "_wav_cache_lock", None)
+        if cache is None or lock is None:
+            return
         key = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
-        with self._wav_cache_lock:
-            self._wav_cache[key] = wav_bytes
-            self._wav_cache.move_to_end(key)
-            while len(self._wav_cache) > _WAV_CACHE_MAX_ITEMS:
-                self._wav_cache.popitem(last=False)
+        with lock:
+            cache[key] = wav_bytes
+            cache.move_to_end(key)
+            while len(cache) > _WAV_CACHE_MAX_ITEMS:
+                cache.popitem(last=False)
 
     def _redis_cache_key(self, normalized_text: str) -> str:
         digest = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
@@ -412,15 +420,16 @@ class TTSService:
 
         try:
             normalized_text = self.normalize_text_for_tts(text, language="qu")
+            cached = self._cache_get(normalized_text)
+            if cached is not None:
+                return cached
+            redis_cached = await self._redis_cache_get(normalized_text)
+            if redis_cached is not None:
+                return redis_cached
+
             loop = asyncio.get_running_loop()
 
             if getattr(self, "_onnx_enabled", False) and getattr(self, "mms_model", None) is None:
-                cached = self._cache_get(normalized_text)
-                if cached is not None:
-                    return cached
-                redis_cached = await self._redis_cache_get(normalized_text)
-                if redis_cached is not None:
-                    return redis_cached
                 wav_bytes = await loop.run_in_executor(None, self._synthesize_onnx_sync, normalized_text)
                 if wav_bytes:
                     await self._redis_cache_put(normalized_text, wav_bytes)
@@ -441,7 +450,11 @@ class TTSService:
 
             output = await loop.run_in_executor(None, _synthesize, inputs)
             audio_array = output.squeeze().cpu().numpy()
-            return _encode_wav_bytes(audio_array, 16000)
+            wav_bytes = _encode_wav_bytes(audio_array, 16000)
+            if wav_bytes:
+                self._cache_put(normalized_text, wav_bytes)
+                await self._redis_cache_put(normalized_text, wav_bytes)
+            return wav_bytes
 
         except Exception as e:
             logger.error("[TTS] Error sintetizando quechua: %s", type(e).__name__)

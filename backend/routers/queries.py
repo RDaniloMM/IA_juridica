@@ -295,7 +295,7 @@ async def generate_pdf_report(
 
 
 @router.post("/tts/synthesize")
-@limiter.limit(settings.LLM_RATE_LIMIT)
+@limiter.limit(settings.TTS_RATE_LIMIT)
 async def synthesize_speech(
     request: Request,
     payload: TTSRequest,
