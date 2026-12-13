@@ -1,9 +1,8 @@
-"""Adaptador de googletrans que conserva la estructura y las referencias legales."""
+"""Adaptador de traducción vía MyMemory (httpx) que conserva la estructura y las referencias legales."""
 
 import asyncio
 import hashlib
 import re
-from importlib.util import find_spec
 import threading
 from typing import Any
 
@@ -13,12 +12,7 @@ from loguru import logger
 from config.settings import settings
 from .language_config import LanguageConfig
 
-try:
-    from deep_translator import MyMemoryTranslator
-    MYMEMORY_AVAILABLE = True
-except ImportError:
-    logger.warning("deep-translator no disponible. MyMemory no estará disponible.")
-    MYMEMORY_AVAILABLE = False
+MYMEMORY_AVAILABLE = True
 
 
 # Estructura (saltos de línea, viñetas) y referencias (URL, [n], artículo/ley/decreto, números) que la
@@ -306,13 +300,13 @@ class TranslationService:
     async def _translate_with_google(
         self, text: str, source_lang: str, target_lang: str
     ) -> dict[str, Any]:
-        """Usa MyMemoryTranslator para traducción (como en v8)"""
+        """Usa MyMemory vía httpx para traducción."""
         return await self._translate_with_mymemory(text, source_lang, target_lang)
 
     async def _translate_with_mymemory(
         self, text: str, source_lang: str, target_lang: str
     ) -> dict[str, Any]:
-        """Traducción usando MyMemoryTranslator con segmentación"""
+        """Traducción vía MyMemory con segmentación y concurrencia acotada."""
         try:
             if not MYMEMORY_AVAILABLE:
                 logger.warning("MyMemory no disponible, retornando texto original")
@@ -457,8 +451,6 @@ class TranslationService:
             translated = (payload.get("responseData") or {}).get("translatedText")
             if isinstance(translated, str) and translated.strip():
                 return translated
-            if MYMEMORY_AVAILABLE:
-                return MyMemoryTranslator(source=src_lang, target=tgt_lang).translate(text)
             return text
         except Exception as e:
             logger.error("mymemory_sync_translate_failed error_type={}", type(e).__name__)

@@ -93,6 +93,14 @@ async def test_long_translation_preserves_tail_structure_and_references(translat
     assert result["review_required"]
 
 
+def test_mymemory_translation_is_enabled_via_httpx_without_deep_translator():
+    import sys
+    import modules.language.services.translation_service as translation_module
+
+    assert translation_module.MYMEMORY_AVAILABLE is True
+    assert "deep_translator" not in sys.modules
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("output", ["", "corto", "Respuesta sin cita ZXQREF99QXZ"])
 async def test_translation_rejects_empty_truncated_or_missing_citation(
