@@ -1,7 +1,7 @@
 # Ultra-slim OCI image for on-demand Cloud Run Jobs (SurrealDB corpus bootstrap & backups).
 # Works identically against SurrealDB Earth Free, e2-micro SurrealDB, or any SurrealDB endpoint.
 
-FROM python:3.14.10-slim
+FROM python:3.14.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -10,8 +10,8 @@ WORKDIR /app
 
 RUN pip install --no-cache-dir \
     "httpx==0.28.1" \
-    "pydantic==2.13.5" \
-    "pydantic-settings==2.15.0" \
+    "pydantic==2.14.4" \
+    "pydantic-settings==2.16.4" \
     "python-dotenv==1.2.4" \
     "surrealdb==3.0.0"
 

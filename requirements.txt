@@ -1,52 +1,52 @@
 # Generado desde pyproject.toml + uv.lock. No editar manualmente.
 # Regenerar: bun run deps:export
-accelerate==1.15.0
+accelerate==1.16.0
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.4
 aiosignal==1.4.0
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
+asgiref==3.13.0
 attrs==26.1.0
 backoff==2.2.1
-bcrypt==5.0.0
+bcrypt==5.1.0
 beautifulsoup4==4.15.0
-bm25s==0.3.16
+bm25s==0.3.17
 certifi==2026.7.22
 cffi==2.1.1
 charset-normalizer==3.5.2
 click==8.3.3
-cohere==7.2.0
+cohere==7.3.2
 colorama==0.4.6
 colorlog==6.12.0
-deepeval==4.2.8
+confident-trace==0.1.16
+deepeval==4.3.7
 defusedxml==0.7.1
 deprecated==3.0.0
 dill==0.4.1
 distro==1.9.0
 dnspython==2.8.0
-doclang==0.7.3
-docling==2.133.0
-docling-core==2.99.0
+doclang==0.11.0
+docling==2.158.0
+docling-core==2.110.0
 docling-ibm-models==4.0.3
-docling-parse==7.22.2
-docling-slim==2.133.0
-email-validator==2.3.0
+docling-parse==7.29.1
+docling-slim==2.158.0
+email-validator==2.4.0
 et-xmlfile==2.0.0
 execnet==2.1.2
 faker==40.41.0
-fastapi==0.142.2
+fastapi==0.168.0
 fastavro==1.13.0
 filelock==4.0.12
 filetype==1.2.0
 frozenlist==1.8.0
 fsspec==2026.9.0
-googletrans==4.0.2
+googleapis-common-protos==1.76.0
 grpcio==1.84.0
 h11==0.16.0
-h2==4.4.1
 hf-xet==1.6.0 ; platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'
-hpack==4.2.0
 httpcore==1.0.9
 httpcore2==2.13.1 ; sys_platform != 'emscripten'
 httptools==0.8.0
@@ -54,7 +54,6 @@ httpx==0.28.1
 httpx2==2.13.1
 httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
 huggingface-hub==1.16.1
-hyperframe==6.1.0
 idna==3.20
 iniconfig==2.3.0
 jinja2==3.1.6
@@ -65,10 +64,10 @@ jsonschema-specifications==2025.9.1
 langcodes==3.5.1
 latex2mathml==3.81.1
 limits==5.8.0
-loguru==0.7.3
+loguru==0.8.0
 lxml==6.1.3
 mail-parser==4.8.0
-markdown-it-py==4.2.0
+markdown-it-py==4.3.0
 marko==2.2.4
 markupsafe==3.0.4
 mdurl==0.1.2
@@ -76,18 +75,26 @@ mpire==2.10.2
 mpmath==1.3.0
 multidict==6.9.1
 multiprocess==0.70.19
-neo4j==6.4.0
 nest-asyncio==1.6.0
 networkx==3.7
-numpy==2.5.3
+numpy==2.5.5
 olefile==0.47
 omegaconf==2.4.0
 openai==3.24.0
 opencv-python==5.0.0.93
 openpyxl==3.1.5
 opentelemetry-api==1.45.0
+opentelemetry-exporter-http-transport==0.66b0
+opentelemetry-exporter-otlp-common==0.66b0
+opentelemetry-exporter-otlp-proto-common==1.45.0
+opentelemetry-exporter-otlp-proto-grpc==1.45.0
+opentelemetry-exporter-otlp-proto-http==1.45.0
+opentelemetry-instrumentation==0.66b0
+opentelemetry-instrumentation-asgi==0.66b0
+opentelemetry-proto==1.45.0
 opentelemetry-sdk==1.45.0
 opentelemetry-semantic-conventions==0.66b0
+opentelemetry-util-http==0.66b0
 packaging==26.3
 pandas==3.0.6
 pillow==12.3.0
@@ -97,35 +104,35 @@ portalocker==4.4.0
 posthog==7.63.0
 prompt-toolkit==3.0.53
 propcache==0.5.4
+protobuf==7.37.0
 psutil==7.2.2
 pyclipper==1.4.0
 pycparser==3.0 ; implementation_name != 'PyPy'
-pydantic==2.13.5
-pydantic-core==2.46.5
-pydantic-settings==2.15.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+pydantic-settings==2.16.4
 pyfiglet==1.0.4
 pygments==2.21.0
 pyjwt==2.15.1
 pylatexenc==2.11
 pypdf==6.19.0
 pypdfium2==5.14.0
-pytest==9.1.1
-pytest-asyncio==1.4.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
 pytest-repeat==0.9.4
 pytest-rerunfailures==16.7
 pytest-xdist==3.8.0
 python-dateutil==2.9.0.post0
 python-docx==1.2.0
 python-dotenv==1.2.4
-python-multipart==0.0.32
+python-multipart==0.0.34
 python-oxmsg==0.0.2
 python-pptx==1.0.2
-pytz==2026.5
 pywin32==312 ; sys_platform == 'win32'
 pyyaml==6.0.3
 questionary==2.1.1
 rapidocr==3.9.2
-redis==8.1.0
+redis==8.2.0
 referencing==0.37.0
 regex==2026.9.29
 reportlab==5.0.1
@@ -143,19 +150,19 @@ shellingham==1.5.4
 six==1.17.0
 slowapi==0.1.10
 sniffio==1.3.1
-soundfile==0.12.1
+soundfile==0.14.0
 soupsieve==2.10
-starlette==1.7.0
+starlette==1.10.0
 surrealdb==3.0.0
 sympy==1.14.0
 tabulate==0.9.0
-tenacity==9.1.4
+tenacity==9.2.1
 tiktoken==0.14.0
 tokenizers==0.23.2
 torch==2.15.0 ; sys_platform == 'darwin'
 torch==2.15.0+cpu ; sys_platform != 'darwin'
-torchvision==0.29.1 ; sys_platform == 'darwin'
-torchvision==0.29.1+cpu ; sys_platform != 'darwin'
+torchvision==0.29.2 ; sys_platform == 'darwin'
+torchvision==0.29.2+cpu ; sys_platform != 'darwin'
 tqdm==4.70.1
 transformers==5.17.0
 tree-sitter==0.26.0
@@ -170,7 +177,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.4
 tzdata==2026.5 ; sys_platform == 'emscripten' or sys_platform == 'win32'
 urllib3==2.8.0
-uvicorn==0.54.0
+uvicorn==0.56.0
 uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
 watchfiles==1.3.0
 wcwidth==0.9.2

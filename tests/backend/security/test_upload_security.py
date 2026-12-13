@@ -110,7 +110,7 @@ def test_upload_collision_preserves_existing_markdown_and_evidence(monkeypatch, 
             document=SimpleNamespace(export_to_markdown=lambda: "# Different conversion")
         )
     )
-    monkeypatch.setattr(main.app.state, "pdf_processor", processor)
+    monkeypatch.setitem(main.app.state._state, "pdf_processor", processor)
 
     response = upload(client)
 

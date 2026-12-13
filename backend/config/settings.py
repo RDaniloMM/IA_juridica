@@ -79,13 +79,6 @@ class Settings(BaseSettings):
     COHERE_THINKING_ENABLED: bool = False
     COHERE_THINKING_TOKEN_BUDGET: Optional[int] = Field(default=None, ge=1)
     
-    # Configuración de Neo4j
-    NEO4J_URI: str = os.getenv("NEO4J_URI", "bolt://localhost:7687")
-    NEO4J_USER: str = os.getenv("NEO4J_USER", "neo4j")
-    NEO4J_PASSWORD: str = os.getenv("NEO4J_PASSWORD", "")
-    NEO4J_DATABASE: str = os.getenv("NEO4J_DATABASE", "neo4j")
-    NEO4J_ENABLED: bool = os.getenv("NEO4J_ENABLED", "false").lower() == "true"
-    
     # Configuración de Knowledge Graph local
     LOAD_LOCAL_KG: bool = os.getenv("LOAD_LOCAL_KG", "false").lower() == "true"  # Deshabilitado en producción
     

@@ -2,7 +2,7 @@
 # Excludes local Docling/PyTorch (~1.5 GB) so compressed storage stays under Artifact Registry's
 # 0.5 GB Always Free limit while preserving API, SAT retrieval, Cohere, Voyage, and SurrealDB.
 
-FROM python:3.14.10-slim
+FROM python:3.14.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -16,34 +16,34 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install only runtime API dependencies (no torch/torchvision/docling/transformers/deepeval/neo4j).
+# Install only runtime API dependencies (no torch/torchvision/docling/transformers/deepeval).
 RUN pip install --no-cache-dir \
-    "fastapi==0.142.2" \
-    "starlette==1.7.0" \
-    "uvicorn==0.54.0" \
+    "fastapi==0.168.0" \
+    "starlette==1.10.0" \
+    "uvicorn==0.56.0" \
     "uvloop==0.23.0" \
     "httptools==0.8.0" \
-    "pydantic==2.13.5" \
-    "pydantic-settings==2.15.0" \
-    "cohere==7.2.0" \
+    "pydantic==2.14.4" \
+    "pydantic-settings==2.16.4" \
+    "cohere==7.3.2" \
     "httpx==0.28.1" \
-    "python-multipart==0.0.32" \
-    "redis==8.1.0" \
+    "python-multipart==0.0.34" \
+    "redis==8.2.0" \
     "reportlab==5.0.1" \
-    "numpy==2.5.3" \
+    "numpy==2.5.5" \
     "slowapi==0.1.10" \
     "python-dotenv==1.2.4" \
-    "loguru==0.7.3" \
+    "loguru==0.8.0" \
     "deep-translator==1.11.4" \
-    "email-validator==2.3.0" \
+    "email-validator==2.4.0" \
     "pyjwt==2.15.1" \
-    "bcrypt==5.0.0" \
+    "bcrypt==5.1.0" \
     "tiktoken==0.14.0" \
     "surrealdb==3.0.0" \
-    "bm25s==0.3.16" \
+    "bm25s==0.3.17" \
     "networkx==3.7" \
     "onnxruntime==1.32.0" \
-    "markdown-it-py==4.2.0" \
+    "markdown-it-py==4.3.0" \
     && find /usr/local/lib/python3.14/site-packages -name "*.pyc" -delete \
     && find /usr/local/lib/python3.14/site-packages -type d -name "__pycache__" -exec rm -rf {} + \
     && find /usr/local/lib/python3.14/site-packages -type d -name "tests" -exec rm -rf {} +

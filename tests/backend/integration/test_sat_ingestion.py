@@ -133,7 +133,7 @@ def test_sat_upload_and_batch_preserve_same_docling_artifact(monkeypatch, tmp_pa
             raise AssertionError("No debe haber segunda conversión")
 
     processor = ArtifactProcessor()
-    monkeypatch.setattr(main.app.state, "pdf_processor", processor)
+    monkeypatch.setitem(main.app.state._state, "pdf_processor", processor)
     response = upload(client)
     assert response.status_code == 200
     uploaded = response.json()

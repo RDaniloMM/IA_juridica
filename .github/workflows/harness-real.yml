@@ -41,7 +41,7 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.14.10"
+          python-version: "3.14.11"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
       - uses: oven-sh/setup-bun@v2

@@ -1,4 +1,4 @@
-FROM python:3.14.10-slim
+FROM python:3.14.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -31,7 +31,7 @@ RUN useradd --create-home appuser
 # Copy backend source
 COPY --chown=appuser:appuser backend /app/backend
 
-# Knowledge graph NO se copia en producción - se usa Neo4j Aura
+# Knowledge graph NO se copia en producción - vive en SurrealDB
 # El grafo local pesa ~140MB y excede el límite de 512MB de Render free tier
 
 # Runtime directories
