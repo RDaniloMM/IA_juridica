@@ -1,0 +1,27 @@
+version: 1
+backend:
+  phases:
+    preBuild:
+      commands:
+        - npm install -g bun
+    build:
+      commands:
+        - echo "Backend build not required for frontend-only deployment"
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm install -g bun
+    build:
+      commands:
+        - cd frontend
+        - bun install --frozen-lockfile
+        - bun run build
+  artifacts:
+    baseDirectory: frontend/.amplify
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - frontend/node_modules/.cache
+      - frontend/.next/cache
