@@ -10,13 +10,9 @@ const nextConfig = {
     root: __dirname
   },
   output: 'export',
-  // En producción (AWS Amplify Gen 3 / Next.js): NEXT_PUBLIC_API_URL=/api y
-  // BACKEND_URL=https://<api> (sin barra final). El navegador habla solo con el
-  // dominio del frontend, así las cookies de sesión son first-party.
-  async rewrites() {
-    const backend = process.env.BACKEND_URL?.replace(/\/$/, '');
-    return backend ? [{ source: '/api/:path*', destination: `${backend}/:path*` }] : [];
-  }
+  // Nota: async rewrites() no funcionan con output: 'export'
+  // Para producción, configura BACKEND_URL como variable de entorno
+  // y usa fetch directo desde el frontend
 };
 
 export default nextConfig;
