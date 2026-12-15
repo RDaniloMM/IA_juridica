@@ -6,7 +6,7 @@
   },
   "deploy": {
     "install": "bun install --frozen-lockfile",
-    "build": "bun run build",
+    "build": "bun run build -- --no-turbopack",
     "output_directory": "out"
   }
   // Backend config (disabled for this --type; enable with `aws amplifygen3 local init --type fullstack`):
