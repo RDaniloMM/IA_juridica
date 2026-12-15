@@ -3,6 +3,11 @@
   "env": {
     "production": {},
     "preview": {}
+  },
+  "deploy": {
+    "install": "bun install --frozen-lockfile",
+    "build": "bunx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
   }
   // Backend config (disabled for this --type; enable with `aws amplifygen3 local init --type fullstack`):
   // "backend": {}
