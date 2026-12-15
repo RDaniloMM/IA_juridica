@@ -7,7 +7,7 @@
   "deploy": {
     "install": "bun install --frozen-lockfile",
     "build": "bun run build",
-    "output_directory": ".amplify"
+    "output_directory": ".next"
   }
   // Backend config (disabled for this --type; enable with `aws amplifygen3 local init --type fullstack`):
   // "backend": {}
